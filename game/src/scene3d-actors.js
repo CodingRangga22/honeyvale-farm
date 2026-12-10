@@ -59,42 +59,54 @@ function drawCrop3D(plant, x, z, t) {
     return;
   }
   if (st === 1) {
-    drawMesh('cyl6', M(x, g, z, 1.6, 11, 1.6), crop.leaf);
-    leaf3D(x, g + 11, z, 9, 1.6 + sway, -0.35, crop.leaf);
-    leaf3D(x, g + 11, z, 9, -1.6 + sway, -0.35, crop.leaf);
+    // Stage 1: a tiny sprout, two seed leaves.
+    drawMesh('cyl6', M(x, g, z, 1.4, 7, 1.4), '#8fd85a');
+    leaf3D(x, g + 7, z, 7, 1.6 + sway, -0.35, '#8fd85a');
+    leaf3D(x, g + 7, z, 7, -1.6 + sway, -0.35, '#8fd85a');
     return;
   }
   if (st === 2) {
-    drawMesh('cyl6', M(x, g, z, 2, 16, 2), crop.leaf);
-    for (let i = 0; i < 4; i++) leaf3D(x, g + 10 + (i % 2) * 6, z, 14, i * 1.57 + 0.6 + sway, -0.3, i % 2 ? crop.leaf : mixColor(crop.leaf, '#ffffff', 0.15));
+    // Stage 2: leafy and in flower, white petals with a gold heart the bees come for.
+    drawMesh('cyl6', M(x, g, z, 2, 18, 2), crop.leaf);
+    for (let i = 0; i < 4; i++) leaf3D(x, g + 8 + (i % 2) * 5, z, 14, i * 1.57 + 0.6 + sway, -0.3, crop.leaf);
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.1 + 0.4;
+      const fx = x + Math.cos(a) * 9, fz = z + Math.sin(a) * 8, fy = g + 20 + (i % 2) * 5;
+      drawMesh('ball', M(fx, fy, fz, 6.5, 2.4, 6.5), i === 1 ? '#ffb0d8' : '#ffffff', 1, 0.35);
+      drawMesh('ball', M(fx, fy + 2, fz, 2.6, 2.4, 2.6), '#ffc81a', 1, 0.5);
+    }
     return;
   }
+  // Stage 3 carries small green fruit; stage 4 is big, bright and glossy: ready to cut.
   const ripe = st === 4;
-  const fruit = ripe ? crop.fruit : mixColor(crop.fruit, '#9fd07a', 0.55);
+  const fruit = ripe ? crop.fruit : '#9fd07a';
+  const glow = ripe ? 0.28 : 0;
+  const k = ripe ? 1.35 : 1;
   if (crop.shape === 'root') {
     for (let i = 0; i < 5; i++) drawMesh('cone', M(x, g + 6, z, 3.4, ripe ? 30 : 22, 3.4, i * 1.26, 0.35 + sway, 0), crop.leaf);
-    drawMesh('sphere', M(x, g + 4, z, ripe ? 13 : 7, ripe ? 12 : 6, ripe ? 13 : 7), fruit);
+    drawMesh('sphere', M(x, g + (ripe ? 8 : 4), z, ripe ? 17 : 7, ripe ? 16 : 6, ripe ? 17 : 7), fruit, 1, glow);
   } else if (crop.shape === 'bush') {
     drawMesh('sphere', M(x, g + (ripe ? 20 : 15), z, ripe ? 22 : 16, ripe ? 19 : 14, ripe ? 22 : 16), crop.leaf);
     const n = ripe ? 6 : 4;
     for (let i = 0; i < n; i++) {
       const a = i / n * Math.PI * 2 + 0.3;
-      drawMesh('ball', M(x + Math.cos(a) * (ripe ? 17 : 12), g + (ripe ? 22 : 16) + (i % 2) * 8, z + Math.sin(a) * (ripe ? 15 : 10) + 4, ripe ? 6.5 : 3.2, ripe ? 6.5 : 3.2, ripe ? 6.5 : 3.2), fruit);
+      const r = ripe ? 8.5 : 3.2;
+      drawMesh('ball', M(x + Math.cos(a) * (ripe ? 18 : 12), g + (ripe ? 24 : 16) + (i % 2) * 8, z + Math.sin(a) * (ripe ? 16 : 10) + 4, r, r, r), fruit, 1, glow);
     }
   } else if (crop.shape === 'stalk') {
     const h = ripe ? 58 : 40;
     for (const o of [[-10, -6], [9, -4], [0, 9]]) {
       drawMesh('cyl6', M(x + o[0], g, z + o[1], 2.2, h, 2.2, 0, sway, 0), mixColor(crop.leaf, '#e8d080', ripe ? 0.4 : 0));
       leaf3D(x + o[0], g + h * 0.45, z + o[1], 14, o[0] * 0.2 + 1, -0.2, crop.leaf);
-      drawMesh('sphere', M(x + o[0] + sway * h, g + h, z + o[1], ripe ? 5.5 : 3.5, ripe ? 13 : 8, ripe ? 5.5 : 3.5), fruit);
+      drawMesh('sphere', M(x + o[0] + sway * h, g + h, z + o[1], ripe ? 7.5 : 3.5, ripe ? 16 : 8, ripe ? 7.5 : 3.5), fruit, 1, glow);
     }
   } else if (crop.shape === 'vine') {
     for (let i = 0; i < 5; i++) leaf3D(x, g + 4, z, 18, i * 1.26 + sway, -0.15, crop.leaf);
-    drawMesh('sphere', M(x + 2, g + (ripe ? 14 : 8), z + 4, ripe ? 20 : 9, ripe ? 15 : 7, ripe ? 18 : 8), fruit);
-    if (ripe) drawMesh('cyl6', M(x + 2, g + 28, z + 4, 2, 6, 2), '#5a7a2a');
+    drawMesh('sphere', M(x + 2, g + (ripe ? 16 : 8), z + 4, ripe ? 24 : 9, ripe ? 19 : 7, ripe ? 22 : 8), fruit, 1, glow);
+    if (ripe) drawMesh('cyl6', M(x + 2, g + 33, z + 4, 2, 7, 2), '#5a7a2a');
   } else {
-    drawMesh('cyl', M(x, g, z, ripe ? 6 : 4, ripe ? 26 : 18, ripe ? 6 : 4), fruit);
-    for (let i = 0; i < 4; i++) drawMesh('cone', M(x, g + (ripe ? 24 : 16), z, 3.2, ripe ? 30 : 20, 3.2, i * 1.57, 0.3 + sway, 0), crop.leaf);
+    drawMesh('cyl', M(x, g, z, 4 * k * (ripe ? 1.2 : 1), 18 * k, 4 * k * (ripe ? 1.2 : 1)), fruit, 1, glow);
+    for (let i = 0; i < 4; i++) drawMesh('cone', M(x, g + 18 * k - 2, z, 3.2, ripe ? 30 : 20, 3.2, i * 1.57, 0.3 + sway, 0), crop.leaf);
   }
 }
 
@@ -106,8 +118,17 @@ function drawCrops3D(S) {
       const x = FIELD_X + c * TILE + TILE / 2, z = FIELD_Y + r * TILE + TILE / 2;
       drawCrop3D(p.plant, x, z, S.time);
       if (p.bee && !p.plant.dead) {
-        const a = S.time * 2.4 + c * 1.7 + r;
-        drawBee3D(x + Math.cos(a) * 20, 52 + Math.sin(a * 1.4) * 6, z + Math.sin(a) * 16);
+        // A bee works every other pollinated plot, and gold pollen sparkles rise from each.
+        if ((c + r) % 2 === 0) {
+          const a = S.time * 2.4 + c * 1.7 + r;
+          drawBee3D(x + Math.cos(a) * 20, 52 + Math.sin(a * 1.4) * 6, z + Math.sin(a) * 16, 2.1, S.time);
+        }
+        for (let k = 0; k < 5; k++) {
+          const ph = (S.time * 0.5 + k * 0.2 + c * 0.13 + r * 0.29) % 1;
+          const ang = k * 1.26 + c;
+          const sz = 2.6 * (1 - ph) + 0.8;
+          drawMesh('ball', M(x + Math.cos(ang) * 16, 20 + ph * 46, z + Math.sin(ang) * 14, sz, sz, sz), k % 2 ? '#fff6a0' : '#ffd23a', 1, 1);
+        }
       }
     }
   }
@@ -131,15 +152,20 @@ function drawCursor3D(S) {
 
 const FACING_RY = { down: 0, up: Math.PI, right: Math.PI / 2, left: -Math.PI / 2 };
 
-function drawTool3D(base, id) {
+function drawTool3D(base, id, pour) {
   const part = function (mesh, m, color, alpha, glow) { drawMesh(mesh, m4mul(base, m), color, alpha, glow); };
   if (id === 'hoe') {
     part('cyl6', M(0, 0, -12, 2.2, 56, 2.2, 0, Math.PI / 2, 0), '#b07a3a');
     part('box', M(0, -14, 44, 14, 16, 3), '#c9ccd6');
   } else if (id === 'can') {
-    part('cyl', M(0, -18, 6, 10, 18, 10), '#3fa8d8');
-    part('cone', M(0, -10, 14, 2.6, 18, 2.6, 0, 1.05, 0), '#3fa8d8');
-    part('box', M(0, -2, 6, 3, 6, 16), '#2a7fa8');
+    // Watering can: round tank, a long spout tipped with a sprinkler rose, and a top handle.
+    part('cyl', M(0, -20, 4, 10, 18, 9.5), '#2f9fe0');
+    part('cyl', M(0, -3, 4, 10.6, 2.4, 10), '#1f6fa8');
+    part('cyl6', M(0, -18, 14, 2.6, 34, 2.6, 0, 1.0, 0), '#2f9fe0');
+    part('cyl', M(0, 0.4, 33, 6.5, 3, 6.5, 0, 1.0, 0), '#1f6fa8');
+    part('box', M(0, 4, 4, 3, 3, 22), '#1f6fa8');
+    for (const kz of [-6, 14]) part('box', M(0, -1, 4 + kz, 3, 6, 3), '#1f6fa8');
+    if (pour) for (let i = 0; i < 4; i++) part('ball', M((i % 2) * 3 - 1.5, -6 - i * 8, 38 + i * 1.5, 2, 3.4, 2), '#8fd8ff', 0.9, 0.7);
   } else if (id === 'seed') {
     part('sphere', M(0, -12, 6, 10, 12, 10), '#e9cf9a');
     part('cyl6', M(0, -2, 6, 4, 5, 4), '#a8743a');
@@ -193,7 +219,10 @@ function drawFarmer3D(S) {
     part('ball', M(s * 19 + s * 3, 74 - Math.cos(a) * 31, -Math.sin(a) * 31, 4.6, 4.6, 4.6), '#f6c9a4');
   }
   const hand = m4mul(body, m4mul(M(22, 74, 0, 1, 1, 1, 0, toolA, 0), M(0, -31, 0, 1, 1, 1)));
-  drawTool3D(hand, TOOLS[S.tool].id);
+  // At rest the can is held out to the side, so its spout and rose show in silhouette.
+  const toolId = TOOLS[S.tool].id;
+  const held = toolId === 'can' && p.swing <= 0 ? m4mul(hand, M(0, 0, 0, 1, 1, 1, Math.PI / 2)) : hand;
+  drawTool3D(held, toolId, p.swing > 0 || S.screen === 'title' || p.pour);
   // Head: face, eyes, ears, then the messy brown hair.
   part('cyl6', M(0, 76, 0, 5, 8, 5), '#f6c9a4');
   part('sphere', M(0, 98, 0, 18, 19, 17), '#f6c9a4');

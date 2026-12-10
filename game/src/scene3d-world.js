@@ -332,15 +332,32 @@ function drawBeehives3D(S) {
     drawMesh('box', M(x, 10, z + 11, 6, 4, 2), '#2a1a10');
     for (let b = 0; b < 2; b++) {
       const a = S.time * (2 + b) + i * 2 + b * 3;
-      drawBee3D(x + Math.cos(a) * 22, 46 + Math.sin(a * 1.3) * 6, z + Math.sin(a) * 16);
+      drawBee3D(x + Math.cos(a) * 26, 50 + Math.sin(a * 1.3) * 6, z + Math.sin(a) * 18, 2, S.time);
     }
   }
 }
 
-function drawBee3D(x, y, z) {
-  drawMesh('ball', M(x, y, z, 4.5, 3.6, 3.6), '#ffd23a', 1, 0.3);
-  drawMesh('box', M(x, y - 3.8, z, 1.8, 7.6, 7.4), '#2a1a10');
-  drawMesh('ball', M(x - 1, y + 4, z, 3, 2, 2), '#e6f6ff', 0.9, 0.6);
+// A honeybee big enough to read at a glance: striped gold body, dark head, two glassy wings.
+function drawBee3D(x, y, z, s, t) {
+  s = s || 2.4;
+  const flap = Math.sin((t || 0) * 40 + x) * 0.5;
+  drawMesh('ball', M(x, y, z, 5 * s, 3.8 * s, 3.8 * s), '#ffc81a', 1, 0.35);
+  for (const k of [-1.4, 1.4]) drawMesh('box', M(x + k * s, y - 3.9 * s, z, 1.3 * s, 7.8 * s, 7.8 * s), '#1e140c');
+  drawMesh('ball', M(x + 5.2 * s, y + 0.6 * s, z, 2.6 * s, 2.6 * s, 2.6 * s), '#1e140c');
+  for (const side of [-1, 1]) {
+    drawMesh('ball', M(x - 0.5 * s, y + 4.2 * s, z + side * 3.4 * s, 3.4 * s, 1 * s, 2.4 * s, 0, side * (0.5 + flap), 0), '#f4fbff', 0.85, 0.8);
+  }
+}
+
+// Bees from the hives drift across the field all day, more of them for every hive.
+function drawBeeTrail3D(S) {
+  const n = 2 + S.hives * 2;
+  for (let i = 0; i < n; i++) {
+    const a = S.time * (0.35 + (i % 4) * 0.07) + i * 2.1;
+    const x = FIELD_X + FIELD_COLS * TILE / 2 + Math.cos(a) * (FIELD_COLS * TILE * 0.48) + Math.sin(a * 2.3 + i) * 30;
+    const z = FIELD_Y + 150 + Math.sin(a * 1.3 + i) * 130;
+    drawBee3D(x, 78 + Math.sin(a * 3 + i) * 14 + (i % 3) * 12, z, 2.1, S.time);
+  }
 }
 
 function drawFarmstead3D(S) {

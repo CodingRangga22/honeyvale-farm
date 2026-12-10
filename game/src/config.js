@@ -43,7 +43,7 @@ const LAYOUT = {
   dayPanel: { x: 16, y: 16, w: 300, h: 76 },
   coinPanel: { x: 332, y: 16, w: 236, h: 76 },
   eventPanel: { x: 584, y: 16, w: 300, h: 76 },
-  keysPanel: { x: 16, y: 108, w: 200, h: 292 },
+  keysPanel: { x: 16, y: 108, w: 184, h: 252 },
   toolbar: { x: 16, y: 692, slot: 84, gap: 10 },
   seedPanel: { x: 502, y: 684, w: 300, h: 100 },
   harvestPanel: { x: 818, y: 684, w: 300, h: 100 },

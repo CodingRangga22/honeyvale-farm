@@ -7,7 +7,7 @@ const CROPS = [
   { id: 'wheat', name: 'Golden Wheat', short: 'WHEAT', cost: 6, price: 7, days: 3, yield: 2, seasons: [0, 1, 2], shape: 'stalk', fruit: '#ffd35a', leaf: '#a8c94a' },
   { id: 'glowberry', name: 'Moonberry', short: 'BERRY', cost: 16, price: 18, days: 4, yield: 2, seasons: [0, 1], shape: 'bush', fruit: '#8a5cff', leaf: '#4fae6a' },
   { id: 'sunpepper', name: 'Sunpepper', short: 'PEPPER', cost: 14, price: 28, days: 3, yield: 1, seasons: [1], shape: 'bush', fruit: '#ffb020', leaf: '#5aa84a' },
-  { id: 'melon', name: 'Honeydew Melon', short: 'MELON', cost: 30, price: 75, days: 5, yield: 1, seasons: [1], shape: 'vine', fruit: '#a8e05a', leaf: '#4f9f3f' },
+  { id: 'melon', name: 'Honeydew Melon', short: 'MELON', cost: 30, price: 75, days: 5, yield: 1, seasons: [1], shape: 'vine', fruit: '#ffe46a', leaf: '#4f9f3f' },
   { id: 'corn', name: 'Sweet Corn', short: 'CORN', cost: 20, price: 40, days: 4, yield: 1, seasons: [1, 2], shape: 'stalk', fruit: '#ffe14a', leaf: '#6fbf3f' },
   { id: 'chili', name: 'Red Chili', short: 'CHILI', cost: 18, price: 20, days: 4, yield: 2, seasons: [1, 2], shape: 'bush', fruit: '#e8202a', leaf: '#3f9f4a' },
   { id: 'pumpkin', name: 'Lantern Pumpkin', short: 'PUMPKIN', cost: 34, price: 85, days: 5, yield: 1, seasons: [2], shape: 'vine', fruit: '#ff8a1a', leaf: '#5f9f3a' },

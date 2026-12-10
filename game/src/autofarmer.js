@@ -107,11 +107,14 @@ function botPlayUntil(seed, day) {
 }
 
 function makeDemoFarm() {
-  const S = botPlayUntil(DEMO_SEED, 14);
-  botMorning(S, { waterLimit: 9, harvestLimit: 2, noSell: true, stock: 3 });
+  const S = botPlayUntil(DEMO_SEED, 16);
+  botMorning(S, { waterLimit: 9, harvestLimit: 0, noSell: true, stock: 3 });
   S.clock = 9 * 60 + 40;
   S.tool = 1;
-  placePlayer(S, 3, 3);
+  // Juno stands on the rocky front row at the field's right corner, facing the camera with
+  // the can held out, so the planted plots stay in view.
+  const c = tileCenter(6, 4);
+  S.player.x = c.x + 8; S.player.y = c.y + 4;
   S.player.dir = 'down';
   S.player.face = 1;
   S.particles = [];

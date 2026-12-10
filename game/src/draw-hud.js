@@ -16,13 +16,16 @@ function drawHud(ctx, S) {
 
 function drawDayPanel(ctx, S) {
   const b = LAYOUT.dayPanel;
-  const season = seasonOf(S);
+  // While a day's summary is up, the panel still shows that finished day.
+  const day = S.screen === 'summary' && S.summary ? S.summary.day : S.day;
+  const si = seasonIndexOf(day);
+  const season = SEASONS[si];
   drawPanel(ctx, b, { edge: season.color });
-  drawSeasonBadge(ctx, seasonIndexOf(S.day), b.x + 30, b.y + 26, 15);
+  drawSeasonBadge(ctx, si, b.x + 30, b.y + 26, 15);
   drawText(ctx, season.name, b.x + 52, b.y + 26, 24, season.color);
-  drawText(ctx, 'week day ' + dayInSeason(S) + '/' + DAYS_PER_SEASON, b.x + 18, b.y + 56, 16, PAL.textDim);
+  drawText(ctx, 'week day ' + ((day - 1) % DAYS_PER_SEASON + 1) + '/' + DAYS_PER_SEASON, b.x + 18, b.y + 56, 16, PAL.textDim);
   drawText(ctx, 'DAY', b.x + 176, b.y + 40, 20, PAL.textDim);
-  drawText(ctx, String(S.day), b.x + 222, b.y + 38, 46, PAL.text);
+  drawText(ctx, String(day), b.x + 222, b.y + 38, 46, PAL.text);
   drawText(ctx, '/' + YEAR_DAYS, b.x + b.w - 14, b.y + 52, 16, PAL.textDim, 'right');
 }
 
@@ -96,9 +99,9 @@ const KEY_GUIDE = [
 function drawKeysPanel(ctx) {
   const b = LAYOUT.keysPanel;
   drawPanel(ctx, b);
-  drawText(ctx, 'CONTROLS', b.x + 14, b.y + 20, 17, PAL.gold);
+  drawText(ctx, 'CONTROLS', b.x + 12, b.y + 18, 16, PAL.gold);
   for (let i = 0; i < KEY_GUIDE.length; i++) {
-    const y = b.y + 38 + i * 31;
+    const y = b.y + 34 + i * 27;
     let x = b.x + 12;
     for (const k of KEY_GUIDE[i][0]) x += drawKeyCap(ctx, k, x, y, 24) + 3;
     drawText(ctx, KEY_GUIDE[i][1], b.x + b.w - 12, y + 12, 15, PAL.text, 'right');
@@ -132,22 +135,25 @@ function drawToolbar(ctx, S) {
 // Two-by-two chips: icon, short name and a big count.
 function drawChip(ctx, x, y, w, icon, name, n, hot, nameColor) {
   ctx.fillStyle = hot ? 'rgba(255, 201, 58, 0.28)' : 'rgba(255, 255, 255, 0.08)';
-  roundRectPath(ctx, x, y, w, 30, 8); ctx.fill();
+  roundRectPath(ctx, x, y, w, 32, 8); ctx.fill();
   if (hot) { ctx.strokeStyle = PAL.gold; ctx.lineWidth = 2.5; ctx.stroke(); }
-  icon(x + 16, y + 15);
-  drawText(ctx, name, x + 32, y + 15, 14, nameColor || PAL.text);
-  drawText(ctx, String(n), x + w - 8, y + 15, 21, n > 0 ? PAL.text : PAL.textDim, 'right');
+  icon(x + 20, y + 16);
+  drawText(ctx, name, x + 42, y + 16, 20, nameColor || PAL.text);
+  drawText(ctx, String(n), x + w - 10, y + 16, 30, n > 0 ? PAL.text : PAL.textDim, 'right');
 }
 
+const SEED_CHIPS = 2;
+
+// The picked seed always shows, with the next one under it.
 function seedChipStart(S) {
   const list = seedChoices(S);
   const selIdx = list.indexOf(selectedSeedId(S));
-  return Math.max(0, Math.min(selIdx - 1, list.length - 4));
+  return Math.max(0, Math.min(selIdx, list.length - SEED_CHIPS));
 }
 
 function seedChipBox(i) {
   const b = LAYOUT.seedPanel;
-  return { x: b.x + 8 + (i % 2) * 144, y: b.y + 32 + Math.floor(i / 2) * 34, w: 140, h: 30 };
+  return { x: b.x + 8, y: b.y + 30 + i * 35, w: b.w - 16, h: 32 };
 }
 
 function drawSeedPanel(ctx, S) {
@@ -160,11 +166,11 @@ function drawSeedPanel(ctx, S) {
   const sel = selectedSeedId(S);
   const start = seedChipStart(S);
   const si = seasonIndexOf(S.day);
-  for (let i = 0; i < 4 && start + i < list.length; i++) {
+  for (let i = 0; i < SEED_CHIPS && start + i < list.length; i++) {
     const id = list[start + i];
     const crop = CROP_BY_ID[id];
     const box = seedChipBox(i);
-    drawChip(ctx, box.x, box.y, box.w, function (x, y) { drawSeedPacket(ctx, x, y, 22, crop); }, crop.short, S.seeds[id] || 0, id === sel, cropInSeason(crop, si) ? PAL.text : PAL.bad);
+    drawChip(ctx, box.x, box.y, box.w, function (x, y) { drawSeedPacket(ctx, x, y, 27, crop); }, crop.short, S.seeds[id] || 0, id === sel, cropInSeason(crop, si) ? PAL.text : PAL.bad);
   }
 }
 
@@ -179,20 +185,21 @@ function drawHarvestPanel(ctx, S) {
   const b = LAYOUT.harvestPanel;
   drawPanel(ctx, b);
   drawText(ctx, 'HARVEST', b.x + 14, b.y + 17, 17, PAL.gold);
-  drawText(ctx, harvestValue(S) + 'c', b.x + b.w - 14, b.y + 17, 16, PAL.coin, 'right');
-  const rows = harvestRows(S).slice(0, 3);
-  const cells = rows.concat([{ id: 'jar', n: S.beeJars }]);
+  const rows = harvestRows(S);
+  if (rows.length > 1) drawText(ctx, '+' + (rows.length - 1) + ' more', b.x + b.w - 14, b.y + 17, 15, PAL.textDim, 'right');
+  // The biggest harvest pile and the bee jars, in big digits.
+  const cells = rows.slice(0, 1).concat([{ id: 'jar', n: S.beeJars }]);
   for (let i = 0; i < cells.length; i++) {
     const r = cells[i];
-    const x = b.x + 8 + (i % 2) * 144, y = b.y + 32 + Math.floor(i / 2) * 34;
+    const x = b.x + 8, y = b.y + 30 + i * 35;
     let icon;
-    if (r.id === 'jar') icon = function (ix, iy) { drawBeeIcon(ctx, ix, iy + 1, 9); };
+    if (r.id === 'jar') icon = function (ix, iy) { drawBeeIcon(ctx, ix, iy + 1, 11); };
     else if (r.id === 'egg') icon = function (ix, iy) { drawEggIcon(ctx, ix, iy, 10); };
     else if (r.id === 'milk') icon = function (ix, iy) { drawMilkIcon(ctx, ix, iy, 11); };
-    else icon = function (ix, iy) { drawCropIcon(ctx, r.id, ix, iy - 6, 24); };
-    drawChip(ctx, x, y, 140, icon, r.id === 'jar' ? 'BEES' : itemName(r.id), r.n, false, r.id === 'jar' ? PAL.bee : PAL.text);
+    else icon = function (ix, iy) { drawCropIcon(ctx, r.id, ix, iy - 7, 28); };
+    drawChip(ctx, x, y, b.w - 16, icon, r.id === 'jar' ? 'BEES' : itemName(r.id), r.n, false, r.id === 'jar' ? PAL.bee : PAL.text);
   }
-  if (rows.length === 0) drawText(ctx, 'none yet', b.x + 222, b.y + 47, 15, PAL.textDim, 'center');
+  if (rows.length === 0) drawText(ctx, 'nothing cut yet', b.x + b.w - 14, b.y + 17, 15, PAL.textDim, 'right');
 }
 
 function drawToast(ctx, S) {

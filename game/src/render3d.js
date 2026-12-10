@@ -12,6 +12,7 @@ function drawScene3D(S) {
   drawField3D(S);
   drawCursor3D(S);
   drawCrops3D(S);
+  drawBeeTrail3D(S);
   drawFarmer3D(S);
 }
 

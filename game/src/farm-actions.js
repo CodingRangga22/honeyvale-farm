@@ -12,6 +12,7 @@ function useTool(S, col, row) {
   const tool = TOOLS[S.tool];
   if (S.energy < tool.energy) { showToast(S, 'Too tired! Press Z to sleep', PAL.bad); playSound('deny'); return false; }
   S.player.swing = 1;
+  S.player.pour = false;
   let done = false;
   if (tool.id === 'hoe') done = actHoe(S, plot, col, row);
   else if (tool.id === 'can') done = actWater(S, col, row);
@@ -157,7 +158,7 @@ function updatePlayer(S, dt) {
       const step = Math.min(dist, WALK_SPEED * 1.6 * dt);
       p.x += dx / dist * step; p.y += dy / dist * step;
       setFacing(p, dx, dy);
-      p.moving = true;
+      p.moving = true; p.pour = false;
     }
   } else {
     let mx = 0, my = 0;
@@ -172,7 +173,7 @@ function updatePlayer(S, dt) {
       if (!feetBlocked(p.x + vx, p.y)) p.x += vx;
       if (!feetBlocked(p.x, p.y + vy)) p.y += vy;
       setFacing(p, mx, my);
-      p.moving = true;
+      p.moving = true; p.pour = false;
     }
   }
   if (p.moving) p.walkT += dt * 12;
