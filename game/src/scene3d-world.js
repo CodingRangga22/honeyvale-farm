@@ -60,6 +60,81 @@ function drawTrees3D(S) {
   for (const t of [[230, 250, 1.3], [250, 450, 1.1], [1040, 300, 1.2], [1030, 560, 1.1], [1020, 720, 1.0], [210, 700, 1.0], [700, 120, 1.1], [600, 110, 0.9], [1080, 160, 1.3], [180, 150, 1.4]]) {
     drawTree3D(t[0], t[1], t[2], c);
   }
+  // A dark pine wood rings the back of the valley.
+  const pine = winterNow(S) ? '#5a7a6a' : '#2f7a4a';
+  for (let i = 0; i < 22; i++) {
+    const x = -260 + i * 82 + (i % 3) * 14, z = -60 - (i % 4) * 46;
+    drawPine3D(x, z, 1.1 + (i % 5) * 0.16, pine, winterNow(S));
+  }
+  for (const t of [[120, 380, 1.2], [1180, 420, 1.3], [1210, 250, 1.1], [90, 560, 1.0]]) drawPine3D(t[0], t[1], t[2], pine, winterNow(S));
+}
+
+// Three stacked cones on a stub trunk; snow caps the tiers in winter.
+function drawPine3D(x, z, s, color, snow) {
+  drawMesh('cyl', M(x, 0, z, 6 * s, 26 * s, 6 * s), '#6a4024');
+  for (let k = 0; k < 3; k++) {
+    const w = (38 - k * 10) * s;
+    drawMesh('cone', M(x, (18 + k * 30) * s, z, w, 46 * s, w), color);
+    if (snow) drawMesh('cone', M(x, (40 + k * 30) * s, z, w * 0.5, 24 * s, w * 0.5), '#ffffff');
+  }
+}
+
+// A stream runs down the right side of the farm under a small plank bridge.
+function drawStream3D(S) {
+  const water = winterNow(S) ? '#cfe6f6' : '#4aa8e0';
+  const pts = [[1150, -200], [1130, 0], [1160, 180], [1120, 360], [1150, 520], [1110, 700], [1140, 900]];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const ry = Math.atan2(b[0] - a[0], b[1] - a[1]);
+    const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+    drawMesh('box', M(mx, 0, mz, 74, 1.6, len + 30, ry), '#c9b48a');
+    drawMesh('box', M(mx, 0.4, mz, 56, 1.8, len + 30, ry), water);
+  }
+  for (let i = 0; i < 14; i++) {
+    const p = pts[i % pts.length];
+    drawMesh('ball', M(p[0] + (i % 2 ? 34 : -34), 2, p[1] + i * 9, 9, 5, 8), '#9a9aa0');
+  }
+  // Plank bridge with rails where the farm road crosses.
+  const bz = 292, bx = 1132;
+  drawMesh('box', M(bx, 4, bz, 110, 6, 48), '#a86a3a');
+  for (let k = -2; k <= 2; k++) drawMesh('box', M(bx + k * 20, 10, bz, 3, 0.8, 48), '#7a4a26');
+  for (const side of [-1, 1]) {
+    drawMesh('box', M(bx, 10, bz + side * 22, 110, 4, 4), '#7a4a26');
+    for (const k of [-50, 0, 50]) drawMesh('box', M(bx + k, 10, bz + side * 22, 5, 26, 5), '#7a4a26');
+    drawMesh('box', M(bx, 34, bz + side * 22, 112, 5, 5), '#8a5530');
+  }
+}
+
+// Festival string lights on poles along the farm road, glowing warm.
+function drawStringLights3D(S) {
+  const poles = [[300, 300], [470, 300], [640, 300], [800, 300]];
+  const bulbs = ['#ffd23a', '#ff6a5a', '#7ad8ff', '#9aff7a', '#ffb0e0'];
+  for (const p of poles) {
+    drawMesh('cyl', M(p[0], 0, p[1], 4, 92, 4), '#6a4024');
+    drawMesh('ball', M(p[0], 92, p[1], 6, 6, 6), '#6a4024');
+  }
+  for (let i = 0; i < poles.length - 1; i++) {
+    const a = poles[i], b = poles[i + 1];
+    for (let k = 1; k < 9; k++) {
+      const t = k / 9;
+      const x = a[0] + (b[0] - a[0]) * t;
+      const y = 90 - Math.sin(t * Math.PI) * 22;
+      drawMesh('ball', M(x, y, a[1], 4.5, 5.5, 4.5), bulbs[(i * 8 + k) % bulbs.length], 1, 0.9);
+      drawMesh('box', M(x, y, a[1], 170 / 9, 0.8, 0.8), '#3a2a1a');
+    }
+  }
+}
+
+// Flower beds along the house front.
+function drawFlowerBeds3D(S) {
+  if (winterNow(S)) return;
+  const petals = ['#ff6a8a', '#ffd23a', '#ffffff', '#c07aff'];
+  for (let i = 0; i < 12; i++) {
+    const x = 300 + i * 13, z = 284 + (i % 2) * 6;
+    drawMesh('cyl', M(x, 0, z, 1.4, 9, 1.4), '#3a8a2a');
+    drawMesh('ball', M(x, 11, z, 4.5, 4, 4.5), petals[i % petals.length], 1, 0.3);
+  }
 }
 
 function drawHouse3D(S) {
@@ -271,6 +346,9 @@ function drawBee3D(x, y, z) {
 function drawFarmstead3D(S) {
   drawTerrain3D(S);
   drawTrees3D(S);
+  drawStream3D(S);
+  drawStringLights3D(S);
+  drawFlowerBeds3D(S);
   drawHouse3D(S);
   drawCoop3D(S);
   drawHens3D(S);

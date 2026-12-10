@@ -192,7 +192,7 @@ function drawHarvestPanel(ctx, S) {
     else icon = function (ix, iy) { drawCropIcon(ctx, r.id, ix, iy - 6, 24); };
     drawChip(ctx, x, y, 140, icon, r.id === 'jar' ? 'BEES' : itemName(r.id), r.n, false, r.id === 'jar' ? PAL.bee : PAL.text);
   }
-  if (rows.length === 0) drawText(ctx, 'Cut ripe crops: 4', b.x + 14, b.y + 49, 15, PAL.textDim);
+  if (rows.length === 0) drawText(ctx, 'none yet', b.x + 222, b.y + 47, 15, PAL.textDim, 'center');
 }
 
 function drawToast(ctx, S) {

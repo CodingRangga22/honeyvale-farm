@@ -1,4 +1,4 @@
-# Ashfall Acres - volcanic ash farming, 12 crops, ash yield x2
+# Honeyvale Farm - bees pollinate crops for x2 harvest, 12 crops, 3D valley
 
 ![rank](https://make.fun/badge/best-farming-game-20261210-0800/OWNER/REPO/rank.svg)
 ![reward](https://make.fun/badge/best-farming-game-20261210-0800/OWNER/REPO/reward.svg)
@@ -6,24 +6,29 @@
 
 An entry for the make.fun bounty [Make the best farming game](https://make.fun/bounty/best-farming-game-20261210-0800).
 
-You farm a mesa at the foot of a smoking volcano. Eruptions rain ash on your field: ash soil
-doubles every harvest (x2 yield), but lava bombs land at noon and scorch any crop left dry.
-Water first, then reap the ash.
+A 3D farm in a sunny valley under grey mountains. Walk freely around the farmhouse, coop,
+red barn, windmill, pond and pasture. The twist is bees: release a bee jar on a growing crop
+and it is pollinated, so its harvest is doubled (x2). Beehives make a new jar every morning,
+and wild bee swarms pollinate 5 crops at once.
 
 ![cover](screenshots/1-start.jpg)
 
 ## What is in the game
 
-- 12 crops across 4 seasons (Bloom, Blaze, Ember, Frost), each with its own grow time, price,
-  yield and seasons. A crop out of season will not plant, and withers when its season ends.
-- 5 tools: hoe, watering can, seed bag, harvest sickle and the ash scoop.
-- Crops grow in 5 stages that differ in shape and colour: seed mound, sprout, leafy, budding, ripe.
-- Seed inventory, harvest inventory, coins, energy (100 per day) and a clock from 6 AM to 10 PM.
-- The Cinder Market: buy seeds and ash sacks, sell the harvest, buy Cinder Hens (they eat
-  1 Ash Wheat each morning and lay 1 egg), a new field row (+7 plots) and the Copper Can
-  (waters 3 plots at once).
-- Named events, forecast one day ahead: ERUPTION (ash x2 soil, noon lava), HEAT WAVE (soil
-  dries at 1 PM), MARKET SURGE (one crop sells x3) and BLOSSOM RAIN (waters the field).
+- Real 3D drawn with a small WebGL2 engine written for this game (no library): faceted
+  low-poly models, a sun shadow map, fog, drifting clouds and a turning windmill. If WebGL2
+  is missing, the game falls back to its own 2D canvas renderer.
+- 12 crops across 4 seasons of 7 days, each with its own grow time, price, yield and seasons.
+  A crop out of season will not plant. Crops grow in 5 stages that differ in shape and colour.
+- 5 tools: hoe, watering can, seed bag, harvest sickle and the bee jar.
+- Seed inventory, harvest inventory, coins, energy (100 per day) and a clock from 6 AM to
+  10 PM. The day ends when you sleep or at 10 PM.
+- Shipping bin: drop the harvest in, it pays overnight. The Valley Market cart sells seeds,
+  bee jars, beehives (up to 3), hens (up to 4, each eats 1 wheat and lays 1 egg a morning),
+  cows (up to 2, milk once a day), a new field row (+7 plots) and the Copper Can (waters 3).
+- Named events, forecast one day ahead: BEE SWARM (5 crops pollinated, +3 jars), STORM
+  (noon wind uproots dry crops on 3 plots), HEAT WAVE (soil dries at 1 PM), MARKET SURGE
+  (one crop sells x3) and BLOSSOM RAIN (waters the field).
 - Full loop: title screen, play, day-end summary every night, year-end summary after day 28,
   restart.
 
@@ -31,15 +36,15 @@ Water first, then reap the ash.
 
 | Keys | Action |
 | --- | --- |
-| W A S D or arrows | move the farmer one plot |
-| 1 to 5 | pick hoe, water, seed, sickle, ash |
-| SPACE | use the tool on the plot under the farmer |
+| W A S D or arrows | walk |
+| 1 to 5 | pick hoe, water, seed, sickle, bees |
+| SPACE | use the tool on the plot in front, or talk to the bin, cart, house or cow |
 | Q / E | previous / next seed type |
-| B | open or close the market (W/S pick, ENTER buy, X sell all) |
+| B | open or close the market (W/S pick, ENTER buy) |
 | Z | sleep: end the day |
 | P | pause (R restarts the year) |
 | M | mute |
-| Mouse | click a plot to walk there and use the tool; click tools, seeds, MARKET, SLEEP |
+| Mouse | click a plot to walk there and use the tool; click the bin, cart, house or a cow; click tools, seeds, MARKET, SLEEP |
 
 ## Run it
 
@@ -54,11 +59,14 @@ the dossier with the vendored make.fun library; set `MAKEFUN_OUTPUT_DIR=out` to 
 - `game/src/config.js` layout, palette, seasons, tools
 - `game/src/crops.js` the 12 crops and growth stages
 - `game/src/state.js` game state and new game
-- `game/src/farm-actions.js` hoe, water, plant, harvest, ash, walking
+- `game/src/farm-actions.js` hoe, water, plant, harvest, bees, walking
+- `game/src/farmstead.js` farm layout, shipping bin, market cart, house, cows
 - `game/src/calendar-events.js` clock, day end, growth, seasons, events
 - `game/src/market.js` buying and selling
 - `game/src/sound.js` synthesized sound effects
-- `game/src/draw-*.js` world, crops, farmer, HUD and screens, all drawn with canvas code
+- `game/src/gl-core.js` the WebGL2 engine: meshes, camera, lighting, shadow map, picking
+- `game/src/scene3d-*.js`, `render3d.js` the 3D farm, crops and farmer, plus labels over them
+- `game/src/draw-*.js` HUD and screens, plus the 2D fallback world, all drawn with code
 - `game/src/input.js` keyboard and mouse
 - `game/src/autofarmer.js` scripted farmer for the title demo farm and screenshots
 - `game/src/shots.js` `?shot=start|play|end|market` scenes used for the screenshots
