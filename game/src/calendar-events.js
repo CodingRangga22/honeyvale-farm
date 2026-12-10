@@ -1,0 +1,192 @@
+// The calendar: clock, day start and end, growth overnight, four seasons, and named events.
+// Events: ERUPTION (ash x2 soil, lava bombs at noon), HEAT WAVE (soil dries at 1 PM),
+// MARKET SURGE (one crop sells x3), BLOSSOM RAIN (waters every tilled plot).
+
+const EVENT_INFO = {
+  eruption: { name: 'ERUPTION', color: '#ff5a2a', line: 'Ash falls: soil x2 yield. Lava at noon hits dry crops!' },
+  heatwave: { name: 'HEAT WAVE', color: '#ffc83a', line: 'Soil dries at 1 PM: water again after it' },
+  surge: { name: 'MARKET SURGE', color: '#8dff8a', line: 'sells x3 today' },
+  rain: { name: 'BLOSSOM RAIN', color: '#ff9ccc', line: 'Rain waters every tilled plot' },
+  calm: { name: 'CALM DAY', color: '#f0c9a0', line: 'Clear skies over the field' },
+};
+
+const ERUPTION_CHANCE = [0.12, 0.18, 0.35, 0.1];
+
+// Day 1 is always calm and days 3 and 17 always erupt; the rest is rolled per season.
+// An eruption right after another is half as likely, so the mountain rests between blasts.
+function rollForecast(S, day) {
+  const si = seasonIndexOf(day);
+  if (day === 1) return { type: 'calm' };
+  if (day === 3 || day === 17) return { type: 'eruption' };
+  const r = S.rng.next();
+  const after = S.todayEvent && S.todayEvent.type === 'eruption' && day === S.day + 1;
+  if (r < ERUPTION_CHANCE[si] * (after ? 0.5 : 1)) return { type: 'eruption' };
+  if (si === 1 && r < 0.55) return { type: 'heatwave' };
+  if (si === 0 && r < 0.5) return { type: 'rain' };
+  if (r < 0.72) {
+    const pool = cropsForSeason(si);
+    return { type: 'surge', crop: pool[S.rng.int(pool.length)].id };
+  }
+  return { type: 'calm' };
+}
+
+function eventTitle(ev) {
+  if (!ev) return EVENT_INFO.calm.name;
+  return EVENT_INFO[ev.type].name;
+}
+
+function eventLine(ev) {
+  if (!ev) return EVENT_INFO.calm.line;
+  if (ev.type === 'surge') return CROP_BY_ID[ev.crop].name + ' ' + EVENT_INFO.surge.line;
+  return EVENT_INFO[ev.type].line;
+}
+
+function startDay(S) {
+  S.clock = DAY_START_MIN;
+  S.energy = MAX_ENERGY;
+  S.log = newDayLog();
+  S.eruptionDone = false;
+  S.heatDone = false;
+  S.todayEvent = S.forecast || { type: 'calm' };
+  S.forecast = rollForecast(S, S.day + 1);
+  for (const p of S.plots) p.watered = false;
+  feedHens(S);
+  const ev = S.todayEvent;
+  if (ev.type === 'rain') {
+    for (let i = 0; i < S.plots.length; i++) {
+      const row = Math.floor(i / FIELD_COLS);
+      if (S.plots[i].tilled && row < S.unlockedRows) S.plots[i].watered = true;
+    }
+  }
+  if (ev.type === 'eruption') ashFall(S);
+  showToast(S, eventTitle(ev) + ': ' + eventLine(ev), EVENT_INFO[ev.type].color);
+  S.screen = 'play';
+}
+
+// Hens eat 1 Ash Wheat each in the morning and lay 1 egg for every hen fed.
+function feedHens(S) {
+  let fed = 0;
+  for (let i = 0; i < S.hens; i++) {
+    if ((S.harvest.wheat || 0) > 0) { addCount(S.harvest, 'wheat', -1); fed++; }
+  }
+  if (fed > 0) {
+    S.eggs += fed;
+    S.log.eggs += fed;
+    S.yearLog.eggs += fed;
+  }
+  S.hungryHens = S.hens - fed;
+}
+
+function ashFall(S) {
+  const tilled = [];
+  for (let i = 0; i < S.unlockedRows * FIELD_COLS; i++) if (S.plots[i].tilled && !S.plots[i].ash) tilled.push(i);
+  const hits = shuffleWith(S.rng, tilled).slice(0, 5);
+  for (const i of hits) S.plots[i].ash = true;
+  S.ashBin += 4;
+  S.yearLog.eruptions++;
+  S.log.notes.push('Ash fell on ' + hits.length + ' plots, +4 ash');
+}
+
+// Noon on an eruption day: three lava bombs land; a dry crop under one is scorched.
+function lavaStrike(S) {
+  S.eruptionDone = true;
+  const cells = [];
+  for (let i = 0; i < S.unlockedRows * FIELD_COLS; i++) cells.push(i);
+  const hits = shuffleWith(S.rng, cells).slice(0, 3);
+  let burned = 0;
+  for (const i of hits) {
+    const p = S.plots[i];
+    const col = i % FIELD_COLS, row = Math.floor(i / FIELD_COLS);
+    p.scorch = 1;
+    burst(S, col, row, PAL.lava, 16);
+    if (p.plant && !p.plant.dead && !p.watered) { p.plant.dead = true; burned++; }
+  }
+  S.log.scorched += burned;
+  playSound('boom');
+  showToast(S, burned > 0 ? 'Lava bombs scorched ' + burned + ' dry crop' + (burned > 1 ? 's' : '') : 'Lava hissed on wet soil: crops safe!', burned > 0 ? PAL.bad : PAL.good);
+}
+
+function heatDry(S) {
+  S.heatDone = true;
+  for (const p of S.plots) p.watered = false;
+  showToast(S, 'HEAT WAVE: the soil dried out. Water again!', PAL.gold);
+}
+
+function updateClock(S, dt) {
+  S.clock += dt * MINUTES_PER_SECOND;
+  const ev = S.todayEvent;
+  if (ev && ev.type === 'eruption' && !S.eruptionDone && S.clock >= NOON_MIN) lavaStrike(S);
+  if (ev && ev.type === 'heatwave' && !S.heatDone && S.clock >= NOON_MIN + 60) heatDry(S);
+  if (S.clock >= DAY_END_MIN) {
+    S.clock = DAY_END_MIN;
+    endDay(S, 'late');
+  }
+}
+
+function growOvernight(S) {
+  let grown = 0;
+  for (const p of S.plots) {
+    if (!p.plant || p.plant.dead) continue;
+    const crop = CROP_BY_ID[p.plant.id];
+    if (p.watered && p.plant.growth < crop.days) { p.plant.growth++; grown++; }
+    p.scorch = 0;
+  }
+  return grown;
+}
+
+function witherOutOfSeason(S) {
+  const si = seasonIndexOf(S.day);
+  let n = 0;
+  for (const p of S.plots) {
+    if (p.plant && !p.plant.dead && !cropInSeason(CROP_BY_ID[p.plant.id], si)) { p.plant.dead = true; n++; }
+  }
+  return n;
+}
+
+function endDay(S, reason) {
+  const grown = growOvernight(S);
+  const prevSeason = seasonIndexOf(S.day);
+  const log = S.log;
+  const summary = {
+    day: S.day,
+    season: prevSeason,
+    reason: reason,
+    harvested: Object.assign({}, log.harvested),
+    eggs: log.eggs,
+    earned: log.earned,
+    spent: log.spent,
+    planted: log.planted,
+    watered: log.watered,
+    scorched: log.scorched,
+    grown: grown,
+    event: S.todayEvent,
+    forecast: S.forecast,
+    coins: S.coins,
+    newSeason: null,
+    withered: 0,
+  };
+  if (S.day >= YEAR_DAYS) {
+    S.summary = summary;
+    S.screen = 'yearend';
+    playSound('fanfare');
+    return;
+  }
+  S.day++;
+  const si = seasonIndexOf(S.day);
+  if (si !== prevSeason) {
+    summary.newSeason = si;
+    summary.withered = witherOutOfSeason(S);
+  }
+  S.summary = summary;
+  S.screen = 'summary';
+  playSound('sleep');
+}
+
+function clockText(S) {
+  const m = Math.floor(S.clock);
+  let h = Math.floor(m / 60);
+  const mm = m % 60 - (m % 10);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12; if (h === 0) h = 12;
+  return h + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ampm;
+}

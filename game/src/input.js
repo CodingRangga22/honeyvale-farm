@@ -1,0 +1,129 @@
+// Keyboard and mouse: both play the whole game. Keys map to the same actions the buttons do.
+
+function installInput(canvas, game) {
+  window.addEventListener('keydown', function (e) {
+    unlockAudio();
+    if (handleKey(game, e.key, e.code)) e.preventDefault();
+  });
+  canvas.addEventListener('mousedown', function (e) {
+    unlockAudio();
+    canvas.focus();
+    const pt = canvasPoint(canvas, e);
+    handleClick(game, pt.x, pt.y);
+    e.preventDefault();
+  });
+  canvas.addEventListener('mousemove', function (e) {
+    const pt = canvasPoint(canvas, e);
+    game.S.hoverTile = fieldTileAt(pt.x, pt.y);
+  });
+  canvas.addEventListener('mouseleave', function () { game.S.hoverTile = null; });
+}
+
+function canvasPoint(canvas, e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (SCREEN_W / r.width), y: (e.clientY - r.top) * (SCREEN_H / r.height) };
+}
+
+function fieldTileAt(x, y) {
+  const col = Math.floor((x - FIELD_X) / TILE);
+  const row = Math.floor((y - FIELD_Y) / TILE);
+  if (col < 0 || row < 0 || col >= FIELD_COLS || row >= FIELD_ROWS) return null;
+  return { col: col, row: row };
+}
+
+// A new year always starts from day 1 with an empty field; the title shows the demo farm.
+function startPlaying(game) {
+  const muted = game.S.muted;
+  game.S = newGame(DEMO_SEED + 1);
+  game.S.muted = muted;
+  startDay(game.S);
+  playSound('fanfare');
+}
+
+function restartYear(game) {
+  const muted = game.S.muted;
+  game.S = makeDemoFarm();
+  game.S.muted = muted;
+  playSound('click');
+}
+
+function cycleSeed(S, dir) {
+  S.seedIndex += dir;
+  selectedSeedId(S);
+  S.tool = 2;
+  playSound('click');
+}
+
+function handleKey(game, key, code) {
+  const S = game.S;
+  const k = key.length === 1 ? key.toLowerCase() : key;
+  if (k === 'm') { toggleMute(S); return true; }
+  if (S.screen === 'title') {
+    if (k === 'Enter' || k === ' ') { startPlaying(game); return true; }
+    return false;
+  }
+  if (S.screen === 'summary') {
+    if (k === 'Enter' || k === ' ') { startDay(S); return true; }
+    return false;
+  }
+  if (S.screen === 'yearend') {
+    if (k === 'Enter' || k === ' ' || k === 'r') { restartYear(game); return true; }
+    return false;
+  }
+  if (S.screen === 'market') {
+    const n = marketRows(S).length;
+    if (k === 'ArrowUp' || k === 'w') { S.shopIndex = (S.shopIndex + n - 1) % n; playSound('click'); return true; }
+    if (k === 'ArrowDown' || k === 's') { S.shopIndex = (S.shopIndex + 1) % n; playSound('click'); return true; }
+    if (k === 'Enter' || k === ' ') { buyRow(S, marketRows(S)[S.shopIndex]); return true; }
+    if (k === 'x') { sellAll(S); return true; }
+    if (k === 'b' || k === 'Escape') { closeMarket(S); return true; }
+    return false;
+  }
+  // Play screen.
+  if (k === 'p' || k === 'Escape') { S.paused = !S.paused; playSound('click'); return true; }
+  if (S.paused) {
+    if (k === 'r') { restartYear(game); return true; }
+    return false;
+  }
+  if (k === 'ArrowLeft' || k === 'a') { stepPlayer(S, -1, 0); return true; }
+  if (k === 'ArrowRight' || k === 'd') { stepPlayer(S, 1, 0); return true; }
+  if (k === 'ArrowUp' || k === 'w') { stepPlayer(S, 0, -1); return true; }
+  if (k === 'ArrowDown' || k === 's') { stepPlayer(S, 0, 1); return true; }
+  if (k >= '1' && k <= '5') { S.tool = Number(k) - 1; playSound('click'); return true; }
+  if (k === ' ' || k === 'j' || k === 'Enter') { useTool(S, S.player.col, S.player.row); return true; }
+  if (k === 'q') { cycleSeed(S, -1); return true; }
+  if (k === 'e') { cycleSeed(S, 1); return true; }
+  if (k === 'b') { openMarket(S); return true; }
+  if (k === 'z') { endDay(S, 'sleep'); return true; }
+  return false;
+}
+
+function handleClick(game, x, y) {
+  const S = game.S;
+  if (S.screen === 'title') { startPlaying(game); return; }
+  if (S.screen === 'summary') { if (pointIn(CONTINUE_BUTTON, x, y)) startDay(S); return; }
+  if (S.screen === 'yearend') { if (pointIn(CONTINUE_BUTTON, x, y)) restartYear(game); return; }
+  if (S.screen === 'market') {
+    if (pointIn(CLOSE_BUTTON, x, y) || !pointIn(MARKET_BOX, x, y)) { closeMarket(S); return; }
+    const i = marketRowAt(S, x, y);
+    if (i >= 0) { S.shopIndex = i; buyRow(S, marketRows(S)[i]); }
+    return;
+  }
+  if (S.paused) { S.paused = false; return; }
+  for (let i = 0; i < TOOLS.length; i++) {
+    if (pointIn(toolbarSlot(i), x, y)) { S.tool = i; playSound('click'); return; }
+  }
+  if (pointIn(LAYOUT.marketButton, x, y)) { openMarket(S); return; }
+  if (pointIn(LAYOUT.sleepButton, x, y)) { endDay(S, 'sleep'); return; }
+  const sb = LAYOUT.seedPanel;
+  if (pointIn(sb, x, y) && y > sb.y + 50) {
+    const list = seedChoices(S);
+    const selIdx = list.indexOf(selectedSeedId(S));
+    const start = Math.max(0, Math.min(selIdx - 1, list.length - 4));
+    const i = start + Math.floor((y - sb.y - 52) / 46);
+    if (i >= 0 && i < list.length) { S.seedIndex = i; S.tool = 2; playSound('click'); }
+    return;
+  }
+  const tile = fieldTileAt(x, y);
+  if (tile) walkThenUse(S, tile.col, tile.row);
+}

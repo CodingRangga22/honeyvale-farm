@@ -1,0 +1,46 @@
+// ?shot= staging for screenshots. Each scene comes from one auto-farmer run of the same seed,
+// rendered by the same scene code as live play, and then frozen so the capture is stable.
+//   ?shot=start   title screen over the demo farm (day 12, Blaze)
+//   ?shot=play    day 17, Ember, eruption morning before the noon lava
+//   ?shot=market  the Cinder Market open on that same morning
+//   ?shot=end     that day's end summary after the lava fell
+
+function stagePlayScene() {
+  const S = botPlayUntil(DEMO_SEED, 17);
+  botMorning(S, { waterLimit: 10, plantLimit: 3, harvestLimit: 3, noSell: true, stock: 2 });
+  S.clock = 11 * 60 + 20;
+  S.tool = 1;
+  placePlayer(S, 4, 3);
+  S.player.face = -1;
+  S.player.swing = 0.12;
+  S.particles = [];
+  showToast(S, 'ERUPTION: water dry crops before the noon lava!', EVENT_INFO.eruption.color);
+  S.toast.t = 2;
+  S.screen = 'play';
+  return S;
+}
+
+function stageScene(name) {
+  if (name === 'start') return makeDemoFarm();
+  if (name === 'play') return stagePlayScene();
+  if (name === 'market') {
+    const S = stagePlayScene();
+    openMarket(S);
+    S.shopIndex = 0;
+    S.toast = null;
+    return S;
+  }
+  if (name === 'end') {
+    const S = stagePlayScene();
+    S.toast = null;
+    botFinishDay(S);
+    S.particles = [];
+    return S;
+  }
+  return null;
+}
+
+function shotNameFromUrl() {
+  const m = /[?&]shot=([a-z]+)/.exec(window.location.search);
+  return m ? m[1] : null;
+}

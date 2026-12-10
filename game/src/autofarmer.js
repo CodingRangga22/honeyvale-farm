@@ -1,0 +1,115 @@
+// The auto-farmer: plays whole days through the same tool, market and calendar functions a player
+// uses. It grows the demo farm behind the title screen and stages the ?shot= screenshots, so every
+// staged number is one the game itself reached.
+
+function botUse(S, toolId, col, row) {
+  S.tool = TOOLS.findIndex(function (t) { return t.id === toolId; });
+  placePlayer(S, col, row);
+  return useTool(S, col, row);
+}
+
+function botPlots(S, limit) {
+  const out = [];
+  for (let r = 0; r < S.unlockedRows; r++) for (let c = 0; c < FIELD_COLS; c++) out.push([c, r]);
+  return out.slice(0, limit);
+}
+
+function botCropFor(S, index) {
+  const list = cropsForSeason(seasonIndexOf(S.day));
+  return list[(index * 7 + S.day) % list.length].id;
+}
+
+// Buys a few packets of each seed in season, so the seed bag has stock for tomorrow.
+function botStockSeeds(S, each) {
+  for (const row of marketRows(S)) {
+    if (row.kind !== 'seed') continue;
+    while ((S.seeds[row.id] || 0) < each && S.coins >= row.price + 40) buyRow(S, row);
+  }
+}
+
+// One morning of chores: cut, sell, shop, plant, water, ash, then till new land.
+// Options: harvestLimit (leave other ripe crops standing), noSell, stock (seed packets to keep).
+function botMorning(S, opts) {
+  const o = opts || {};
+  const plots = botPlots(S, Math.min(S.unlockedRows * FIELD_COLS, 8 + (S.day - 1) * 4));
+  let cut = 0;
+  for (const pc of plots) {
+    const p = plotAt(S, pc[0], pc[1]);
+    if (!p.plant) continue;
+    if (p.plant.dead) botUse(S, 'sickle', pc[0], pc[1]);
+    else if (growthStage(p.plant) === 4 && (o.harvestLimit === undefined || cut < o.harvestLimit)) { botUse(S, 'sickle', pc[0], pc[1]); cut++; }
+  }
+  if (!o.noSell && harvestValue(S) > 0) sellAll(S);
+  if (S.hens < 2 && S.coins >= HEN_COST + 140) buyRow(S, marketRows(S).find(function (r) { return r.kind === 'hen'; }));
+  if (S.unlockedRows < FIELD_ROWS && S.coins >= EXPAND_COST + 160 && S.day > 12) buyRow(S, marketRows(S).find(function (r) { return r.kind === 'field'; }));
+  if (S.canLevel === 0 && S.coins >= CAN_UPGRADE_COST + 200) buyRow(S, marketRows(S).find(function (r) { return r.kind === 'can'; }));
+  let planted = 0;
+  for (let i = 0; i < plots.length; i++) {
+    const pc = plots[i];
+    const p = plotAt(S, pc[0], pc[1]);
+    if (!p.tilled || p.plant) continue;
+    if (o.plantLimit !== undefined && planted >= o.plantLimit) break;
+    const id = botCropFor(S, i);
+    if (!S.seeds[id]) {
+      const row = marketRows(S).find(function (r) { return r.kind === 'seed' && r.id === id; });
+      if (!row || S.coins < row.price + 20) continue;
+      buyRow(S, row);
+    }
+    const list = seedChoices(S);
+    S.seedIndex = list.indexOf(id);
+    if (botUse(S, 'seed', pc[0], pc[1])) planted++;
+  }
+  let watered = 0;
+  for (const pc of plots) {
+    const p = plotAt(S, pc[0], pc[1]);
+    if (o.waterLimit !== undefined && watered >= o.waterLimit) break;
+    if (p.tilled && p.plant && !p.plant.dead && !p.watered && S.energy > 12) {
+      if (botUse(S, 'can', pc[0], pc[1])) watered++;
+    }
+  }
+  for (const pc of plots) {
+    const p = plotAt(S, pc[0], pc[1]);
+    if (S.ashBin <= 1 || S.energy < 20) break;
+    if (p.tilled && p.plant && !p.ash) botUse(S, 'ash', pc[0], pc[1]);
+  }
+  if (!o.noTill) {
+    for (const pc of plots) {
+      const p = plotAt(S, pc[0], pc[1]);
+      if (!p.tilled && S.energy > 16) botUse(S, 'hoe', pc[0], pc[1]);
+    }
+  }
+  if (o.stock) botStockSeeds(S, o.stock);
+}
+
+function botFinishDay(S) {
+  // The rest of the day passes on the real clock, then the farmer sleeps.
+  while (S.screen === 'play' && S.clock < 20 * 60) updateClock(S, 1);
+  if (S.screen === 'play') endDay(S, 'sleep');
+}
+
+// Plays from a new game up to the morning of `day`, returning the state ready for that morning.
+function botPlayUntil(seed, day) {
+  const S = newGame(seed);
+  startDay(S);
+  while (S.day < day) {
+    botMorning(S);
+    botFinishDay(S);
+    if (S.screen === 'summary') startDay(S);
+  }
+  return S;
+}
+
+function makeDemoFarm() {
+  const S = botPlayUntil(DEMO_SEED, 12);
+  botMorning(S, { waterLimit: 9, harvestLimit: 2, noSell: true, stock: 3 });
+  S.clock = 9 * 60 + 40;
+  S.tool = 1;
+  placePlayer(S, 3, 2);
+  S.player.face = 1;
+  S.particles = [];
+  S.toast = null;
+  S.screen = 'title';
+  return S;
+}
+
+const DEMO_SEED = 7;
