@@ -90,10 +90,14 @@ function actHarvest(S, plot, col, row) {
   const n = harvestYield(plot);
   addCount(S.harvest, id, n);
   addCount(S.log.harvested, id, n);
-  S.yearLog.harvested += n;
+  logYear(S, 'harvested', n);
+  addCount(S.seasonLog.crops, id, n);
+  if (plot.bee) { S.seasonLog.beeBonus += n / 2; S.seasonLog.beeHarvests++; }
   plot.plant = null;
   plot.bee = false;
-  floatText(S, col, row, '+' + n + (n > CROP_BY_ID[id].yield ? ' BEES x2' : ''), PAL.gold);
+  const doubled = n > CROP_BY_ID[id].yield;
+  floatText(S, col, row, '+' + n + ' ' + CROP_BY_ID[id].short + (doubled ? ' x2' : ''), PAL.gold);
+  if (doubled) S.particles[S.particles.length - 1].bee = true;
   burst(S, col, row, CROP_BY_ID[id].fruit, 14);
   playSound('harvest');
   return true;
@@ -107,7 +111,7 @@ function actReleaseBees(S, plot, col, row) {
   S.beeJars--;
   plot.bee = true;
   S.log.pollinated++;
-  S.yearLog.pollinated++;
+  logYear(S, 'pollinated', 1);
   burst(S, col, row, PAL.bee, 12);
   playSound('bees');
   return true;

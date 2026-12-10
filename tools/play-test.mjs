@@ -64,6 +64,13 @@ try {
   check(await S(cdp, 'S.paused === false'), 'P resumes');
   await pressKey(cdp, 'm');
   check(await S(cdp, 'S.muted === true'), 'M mutes');
+  check(await S(cdp, 'S.showHelp === true'), 'the controls card is open on day 1');
+  await pressKey(cdp, 'h');
+  check(await S(cdp, 'S.showHelp === false'), 'H folds the controls card into the help chip');
+  await pressKey(cdp, 'c');
+  check(await S(cdp, 'S.camZoom === true'), 'C switches to the close camera');
+  await pressKey(cdp, 'c');
+  check(await S(cdp, 'S.camZoom === false'), 'C switches back to the farm camera');
   await pressKey(cdp, 'm');
   await pressKey(cdp, 'b');
   check(await S(cdp, "S.screen === 'market'"), 'B opens the market');

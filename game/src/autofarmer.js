@@ -45,10 +45,11 @@ function botMorning(S, opts) {
     else if (growthStage(p.plant) === 4 && (o.harvestLimit === undefined || cut < o.harvestLimit)) { botUse(S, 'sickle', pc[0], pc[1]); cut++; }
   }
   if (!o.noSell && harvestValue(S) > 0) shipAll(S);
+  // More land first: the fifth field row opens as soon as the farm can afford it.
+  if (S.unlockedRows < FIELD_ROWS && S.coins >= EXPAND_COST + 30 && S.day > 6) botBuy(S, 'field');
   if (S.cows < 1 && S.coins >= COW_COST + 30 && S.day > 5) botBuy(S, 'cow');
   if (S.hens < 2 && S.coins >= HEN_COST + 140) botBuy(S, 'hen');
   if (S.hives < 2 && S.coins >= HIVE_COST + 160 && S.day > 4) botBuy(S, 'hive');
-  if (S.unlockedRows < FIELD_ROWS && S.coins >= EXPAND_COST + 160 && S.day > 12) buyRow(S, marketRows(S).find(function (r) { return r.kind === 'field'; }));
   if (S.canLevel === 0 && S.coins >= CAN_UPGRADE_COST + 200) buyRow(S, marketRows(S).find(function (r) { return r.kind === 'can'; }));
   let planted = 0;
   for (let i = 0; i < plots.length; i++) {
@@ -107,12 +108,13 @@ function botPlayUntil(seed, day) {
 }
 
 function makeDemoFarm() {
-  const S = botPlayUntil(DEMO_SEED, 16);
-  botMorning(S, { waterLimit: 9, harvestLimit: 0, noSell: true, stock: 3 });
-  S.clock = 9 * 60 + 40;
+  const S = botPlayUntil(DEMO_SEED, 20);
+  botMorning(S, { harvestLimit: 0, noSell: true, stock: 3 });
+  // Golden hour on a sunny Fall evening.
+  S.clock = 17 * 60 + 30;
   S.tool = 1;
-  // Juno stands on the rocky front row at the field's right corner, facing the camera with
-  // the can held out, so the planted plots stay in view.
+  // Juno stands at the field's front right corner, facing the camera with the can held out,
+  // so the rest of the field stays in view.
   const c = tileCenter(6, 4);
   S.player.x = c.x + 8; S.player.y = c.y + 4;
   S.player.dir = 'down';

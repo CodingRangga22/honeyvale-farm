@@ -37,7 +37,7 @@ function renderGame(ctx, S) {
     renderWorld3D(S);
     drawOverlay3D(ctx, S);
     drawWeather(ctx, S);
-    drawDusk(ctx, S);
+    drawStorm3D(ctx, S);
   } else {
     drawSky(ctx, S);
     drawGround(ctx, S);
@@ -99,7 +99,7 @@ function boot() {
   window.addEventListener('resize', fitCanvas);
   if (shotName) {
     game.S = stageScene(shotName) || makeDemoFarm();
-    game.S.time = 1.3;
+    game.S.time = game.S.shotTime || 1.3;
     game.frozen = true;
   } else {
     game.S = makeDemoFarm();

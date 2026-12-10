@@ -45,7 +45,8 @@ function drawCrop3D(plant, x, z, t) {
   const crop = CROP_BY_ID[plant.id];
   const st = growthStage(plant);
   const g = 14;
-  const sway = Math.sin(t * 1.6 + x * 0.05) * 0.08;
+  // Crops sway in the breeze and lean hard into a storm's wind.
+  const sway = WORLD_MOOD.storm ? 0.32 + Math.sin(t * 5 + x * 0.05) * 0.1 : Math.sin(t * 1.6 + x * 0.05) * 0.08;
   if (plant.dead) {
     drawMesh('cyl6', M(x, g, z, 2, 12, 2, 0, 0.5, 0.3), '#6a4a2a');
     leaf3D(x, g + 4, z, 12, 0.8, 0.7, '#8a6a3a');
@@ -176,7 +177,7 @@ function drawTool3D(base, id, pour) {
       part('box', M(0, Math.sin(a) * 14, 16 + Math.cos(a) * 14 - 14 + 14, 2, 3, 10, 0, -a, 0), '#e2e6f0');
     }
   } else if (id === 'bees') {
-    part('cyl', M(0, -20, 6, 9, 18, 9), '#cfeaff', 0.6, 0.3);
+    part('cyl', M(0, -20, 6, 9, 18, 9), '#ffe9a0', 0.92, 0.35);
     part('cyl', M(0, -2, 6, 10, 4, 10), PAL.honey);
     part('ball', M(-2, -12, 6, 3.4, 2.8, 2.8), '#ffd23a', 1, 0.3);
     part('ball', M(3, -16, 8, 3, 2.4, 2.4), '#ffd23a', 1, 0.3);

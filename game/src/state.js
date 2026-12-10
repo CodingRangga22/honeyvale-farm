@@ -36,6 +36,7 @@ function newGame(seed) {
     stormDone: false,
     log: newDayLog(),
     yearLog: { earned: 0, harvested: 0, storms: 0, pollinated: 0, eggs: 0, milk: 0 },
+    seasonLog: newSeasonLog(),
     summary: null,
     shopIndex: 0,
     toast: null,
@@ -124,4 +125,14 @@ function selectedSeedId(S) {
 
 function showToast(S, text, color) {
   S.toast = { text: text, color: color || PAL.text, t: 2.6 };
+}
+
+// Season totals for the Season Complete recap; the year totals keep running alongside.
+function newSeasonLog() {
+  return { earned: 0, harvested: 0, storms: 0, pollinated: 0, eggs: 0, milk: 0, crops: {}, beeBonus: 0, beeHarvests: 0 };
+}
+
+function logYear(S, key, n) {
+  S.yearLog[key] += n;
+  S.seasonLog[key] += n;
 }

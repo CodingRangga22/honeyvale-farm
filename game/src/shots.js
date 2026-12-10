@@ -1,25 +1,62 @@
 // ?shot= staging for screenshots. Each scene comes from one auto-farmer run of the same seed,
 // rendered by the same scene code as live play, and then frozen so the capture is stable.
-//   ?shot=start   title screen over the demo farm (day 16, Fall, the day before play)
-//   ?shot=play    day 17, Fall, storm morning before the noon wind
-//   ?shot=market  the Valley Market open on that same morning
-//   ?shot=end     that day's end summary after the storm passed
+//   ?shot=start   title over the demo farm: golden hour on day 20, Fall
+//   ?shot=play    day 17, Fall, a storm: Juno cuts a bee-pollinated crop (x2) before the wind
+//   ?shot=end     night of day 21: the Fall Season Complete recap
+//   ?shot=bees    day 20 at dusk, close camera (key C): Juno with a bee jar among her bees
+//   ?shot=market  the Valley Market open on the storm morning
 
 function stagePlayScene() {
   const S = botPlayUntil(DEMO_SEED, 17);
-  botMorning(S, { waterLimit: 10, plantLimit: 3, harvestLimit: 3, noSell: true, stock: 2 });
+  botMorning(S, { plantLimit: 3, harvestLimit: 0, noSell: true, stock: 2 });
   S.clock = 11 * 60 + 20;
-  S.tool = 1;
-  // Juno stands in the field's right half facing the camera, can held out over the plot
-  // in front of her, so her face and the whole field show.
-  const c = tileCenter(5, 2);
-  S.player.x = c.x; S.player.y = c.y;
+  // Cut one ripe crop the bees pollinated, for real, so its x2 harvest pops up.
+  const ripe = [];
+  for (let r = 0; r < S.unlockedRows; r++) for (let c = 0; c < FIELD_COLS; c++) {
+    const p = plotAt(S, c, r);
+    if (p.plant && !p.plant.dead && growthStage(p.plant) === 4) ripe.push([c, r, p.bee]);
+  }
+  // Prefer a pollinated crop near the front middle, so the x2 shows close to the camera.
+  ripe.sort(function (a, b) { return (b[2] ? 1 : 0) - (a[2] ? 1 : 0) || (b[1] - a[1]) || Math.abs(a[0] - 3) - Math.abs(b[0] - 3); });
+  S.particles = [];
+  if (ripe.length) {
+    botUse(S, 'sickle', ripe[0][0], ripe[0][1]);
+    // She turns to face the camera from the plot behind the one she cut.
+    const c = tileCenter(ripe[0][0], ripe[0][1]);
+    S.player.x = c.x; S.player.y = c.y - TILE + 6;
+    S.player.dir = 'down'; S.player.face = 1;
+  }
+  S.player.swing = 0;
+  S.particles = S.particles.filter(function (p) { return p.text; });
+  showToast(S, 'STORM: noon wind uproots DRY crops - water or cut them now!', EVENT_INFO.storm.color);
+  S.toast.t = 2;
+  // Frozen on a lightning flash.
+  S.shotTime = 5.05;
+  S.screen = 'play';
+  return S;
+}
+
+function stageBeesScene() {
+  const S = botPlayUntil(DEMO_SEED, 20);
+  botMorning(S, { harvestLimit: 0, noSell: true, stock: 2 });
+  S.clock = 19 * 60 + 5;
+  // Juno sends a jar of bees onto a growing crop, then the close camera frames her.
+  let spot = null;
+  for (let r = 0; r < S.unlockedRows && !spot; r++) for (let c = 2; c < FIELD_COLS - 1 && !spot; c++) {
+    const p = plotAt(S, c, r);
+    if (p.plant && !p.plant.dead && !p.bee && growthStage(p.plant) >= 2) spot = [c, r];
+  }
+  if (S.beeJars < 1) S.beeJars = 1;
+  if (spot) botUse(S, 'bees', spot[0], spot[1]);
+  S.tool = 4;
+  S.player.swing = 0;
   S.player.dir = 'down';
   S.player.face = 1;
-  S.player.pour = true;
+  S.player.y += 4;
   S.particles = [];
-  showToast(S, 'STORM: water dry crops before the noon wind!', EVENT_INFO.storm.color);
-  S.toast.t = 2;
+  S.toast = null;
+  S.camZoom = true;
+  S.shotTime = 2.2;
   S.screen = 'play';
   return S;
 }
@@ -27,6 +64,7 @@ function stagePlayScene() {
 function stageScene(name) {
   if (name === 'start') return makeDemoFarm();
   if (name === 'play') return stagePlayScene();
+  if (name === 'bees') return stageBeesScene();
   if (name === 'market') {
     const S = stagePlayScene();
     openMarket(S);
@@ -35,9 +73,8 @@ function stageScene(name) {
     return S;
   }
   if (name === 'end') {
-    const S = stagePlayScene();
-    shipAll(S);
-    S.toast = null;
+    const S = botPlayUntil(DEMO_SEED, 21);
+    botMorning(S);
     botFinishDay(S);
     S.particles = [];
     return S;

@@ -22,12 +22,17 @@ function drawTerrain3D(S) {
   const ev = S.todayEvent ? S.todayEvent.type : 'calm';
   const stormy = ev === 'storm' || ev === 'rain';
   const f = (S.clock - DAY_START_MIN) / (DAY_END_MIN - DAY_START_MIN);
-  if (!stormy) drawMesh('sphere', M(-600 + f * 2600, 900 + Math.sin(f * Math.PI) * 500, -2600, 90, 90, 90), '#fff4c0', 1, 1);
+  if (!stormy && S.clock < 1140) drawMesh('sphere', M(-600 + f * 2600, 900 + Math.sin(f * Math.PI) * 500, -2600, 90, 90, 90), S.clock > 1000 ? '#ffb060' : '#fff4c0', 1, 1);
+  // Moon and stars once the sun is down.
+  if (!stormy && WORLD_MOOD.night > 0.4) {
+    drawMesh('sphere', M(260, 1250, -2600, 70, 70, 70), '#f4f2e0', 1, 1);
+    for (let i = 0; i < 40; i++) drawMesh('ball', M(-1400 + ((i * 397) % 4200), 900 + ((i * 211) % 900), -2900, 6, 6, 6), '#ffffff', 1, 1);
+  }
   const drift = S.time * 8;
   for (let i = 0; i < 6; i++) {
     const x = ((i * 520 + drift) % 3400) - 1100;
     const y = 640 + (i % 3) * 90, z = -1300 - (i % 2) * 300;
-    const col = stormy ? '#a8b4c4' : '#ffffff';
+    const col = stormy ? '#5e6a7c' : mixColor('#ffffff', '#3a3f6a', WORLD_MOOD.night * 0.8);
     drawMesh('sphere', M(x, y, z, 150, 70, 90), col, 1, 0.75);
     drawMesh('sphere', M(x - 110, y - 20, z, 90, 55, 70), col, 1, 0.75);
     drawMesh('sphere', M(x + 120, y - 15, z, 100, 50, 70), col, 1, 0.75);
@@ -349,14 +354,25 @@ function drawBee3D(x, y, z, s, t) {
   }
 }
 
+function beeFlight(i, t) {
+  const a = t * (0.35 + (i % 4) * 0.07) + i * 2.1;
+  const x = FIELD_X + FIELD_COLS * TILE / 2 + Math.cos(a) * (FIELD_COLS * TILE * 0.48) + Math.sin(a * 2.3 + i) * 30;
+  const z = FIELD_Y + 150 + Math.sin(a * 1.3 + i) * 130;
+  return [x, 78 + Math.sin(a * 3 + i) * 14 + (i % 3) * 12, z];
+}
+
 // Bees from the hives drift across the field all day, more of them for every hive.
 function drawBeeTrail3D(S) {
   const n = 2 + S.hives * 2;
   for (let i = 0; i < n; i++) {
-    const a = S.time * (0.35 + (i % 4) * 0.07) + i * 2.1;
-    const x = FIELD_X + FIELD_COLS * TILE / 2 + Math.cos(a) * (FIELD_COLS * TILE * 0.48) + Math.sin(a * 2.3 + i) * 30;
-    const z = FIELD_Y + 150 + Math.sin(a * 1.3 + i) * 130;
-    drawBee3D(x, 78 + Math.sin(a * 3 + i) * 14 + (i % 3) * 12, z, 2.1, S.time);
+    const p = beeFlight(i, S.time);
+    drawBee3D(p[0], p[1], p[2], 2.1, S.time);
+    // A dotted gold trail shows the loop each bee flies over the field.
+    for (let k = 1; k <= 7; k++) {
+      const q = beeFlight(i, S.time - k * 0.16);
+      const r = 2.6 - k * 0.25;
+      drawMesh('ball', M(q[0], q[1], q[2], r, r, r), '#ffe680', 1, 1);
+    }
   }
 }
 

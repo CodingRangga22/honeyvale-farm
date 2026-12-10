@@ -26,12 +26,12 @@ function drawTitleOverlay(ctx, S) {
   ctx.restore();
   drawBeeIcon(ctx, 268, 160, 18);
   drawBeeIcon(ctx, 1012, 164, 15);
-  drawPanel(ctx, { x: 330, y: 210, w: 620, h: 42 }, { edge: PAL.honey, lineWidth: 3 });
-  drawText(ctx, 'Bees pollinate crops: harvest x2 - 12 crops', 640, 231, 22, PAL.text, 'center');
+  drawPanel(ctx, { x: 262, y: 210, w: 756, h: 42 }, { edge: PAL.honey, lineWidth: 3 });
+  drawText(ctx, 'Bees double your harvest - storms, market surges, 12 crops', 640, 231, 22, PAL.text, 'center');
   ctx.save();
   ctx.globalAlpha = 0.75 + pulse * 0.25;
-  drawPanel(ctx, { x: 470, y: 600, w: 340, h: 48 }, { fill: '#8a4a1a', edge: PAL.gold, lineWidth: 4 });
-  drawText(ctx, 'ENTER or CLICK to start', 640, 624, 22, PAL.gold, 'center');
+  drawPanel(ctx, { x: 490, y: 628, w: 300, h: 40 }, { fill: '#8a4a1a', edge: PAL.gold, lineWidth: 4 });
+  drawText(ctx, 'ENTER or CLICK to start', 640, 648, 20, PAL.gold, 'center');
   ctx.restore();
 }
 
@@ -95,6 +95,7 @@ function drawItemIcon(ctx, id, x, y, s) {
 
 function drawSummary(ctx, S) {
   const sm = S.summary;
+  if (sm.seasonEnd) { drawSeasonRecap(ctx, S); return; }
   ctx.fillStyle = 'rgba(20, 30, 50, 0.55)';
   ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
   const b = SUMMARY_BOX;
@@ -176,4 +177,71 @@ function drawPause(ctx) {
   drawText(ctx, 'resume', 562, 401, 22, PAL.text);
   drawKeyCap(ctx, 'R', 520, 436, 30);
   drawText(ctx, 'restart year', 562, 451, 22, PAL.text);
+}
+
+// Last night of a season: the season's totals, a star grade, the bees' share and the best crop.
+const SEASON_STARS = [700, 1500];
+
+function seasonStars(earned) {
+  return 1 + (earned >= SEASON_STARS[0] ? 1 : 0) + (earned >= SEASON_STARS[1] ? 1 : 0);
+}
+
+function drawStar(ctx, x, y, r, on) {
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  ctx.fillStyle = on ? PAL.gold : 'rgba(255, 255, 255, 0.14)';
+  ctx.fill();
+  ctx.strokeStyle = PAL.ink; ctx.lineWidth = 3; ctx.stroke();
+  ctx.restore();
+}
+
+function drawSeasonRecap(ctx, S) {
+  const sm = S.summary, L = sm.seasonLog;
+  ctx.fillStyle = 'rgba(20, 30, 50, 0.45)';
+  ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+  const b = SUMMARY_BOX;
+  const season = SEASONS[sm.season];
+  drawPanel(ctx, b, { fill: SCREEN_FILL, edge: season.color, lineWidth: 6 });
+  drawSeasonBadge(ctx, sm.season, b.x + 44, b.y + 48, 20);
+  drawText(ctx, season.name + ' SEASON COMPLETE', b.x + 76, b.y + 48, 38, season.color);
+  const first = sm.day - DAYS_PER_SEASON + 1;
+  drawText(ctx, 'Days ' + first + '-' + sm.day + ' in Honeyvale', b.x + 78, b.y + 86, 18, PAL.textDim);
+  const stars = seasonStars(L.earned);
+  for (let i = 0; i < 3; i++) drawStar(ctx, b.x + b.w - 136 + i * 48, b.y + 112, 21, i < stars);
+  // Coins, big.
+  drawCoinIcon(ctx, b.x + 60, b.y + 152, 26);
+  drawText(ctx, String(sm.coins), b.x + 100, b.y + 152, 64, PAL.coin);
+  drawText(ctx, 'COINS', b.x + 104 + textWidth(ctx, String(sm.coins), 64), b.y + 164, 22, PAL.textDim);
+  const rows = [
+    ['SEASON EARNINGS', '+' + L.earned, PAL.good],
+    ['CROPS HARVESTED', String(L.harvested), PAL.text],
+    ['HARVESTS DOUBLED BY BEES', String(L.beeHarvests), PAL.bee],
+    ['EXTRA CROPS FROM BEES (x2)', '+' + Math.round(L.beeBonus), PAL.bee],
+  ];
+  for (let i = 0; i < rows.length; i++) {
+    const y = b.y + 214 + i * 42;
+    drawText(ctx, rows[i][0], b.x + 36, y, 21, PAL.textDim);
+    drawText(ctx, rows[i][1], b.x + b.w - 36, y, 32, rows[i][2], 'right');
+  }
+  // Best crop of the season.
+  let best = null;
+  for (const id in L.crops) if (!best || L.crops[id] > L.crops[best]) best = id;
+  const by = b.y + 376;
+  drawPanel(ctx, { x: b.x + 24, y: by, w: b.w - 48, h: 76 }, { edge: PAL.gold, lineWidth: 3 });
+  drawText(ctx, 'BEST CROP', b.x + 44, by + 38, 22, PAL.gold);
+  if (best) {
+    drawCropIcon(ctx, best, b.x + 230, by + 26, 44);
+    drawText(ctx, CROP_BY_ID[best].name, b.x + 264, by + 38, 26, PAL.text);
+    drawText(ctx, 'x' + L.crops[best], b.x + b.w - 44, by + 38, 34, PAL.text, 'right');
+  }
+  if (sm.newSeason !== null) {
+    const ns = SEASONS[sm.newSeason];
+    drawText(ctx, ns.name + ' BEGINS TOMORROW: ' + ns.note, 640, by + 106, 18, ns.color, 'center');
+  }
+  drawButton(ctx, CONTINUE_BUTTON, 'NEXT SEASON', 'ENTER or click', true, PAL.gold);
 }

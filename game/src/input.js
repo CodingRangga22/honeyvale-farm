@@ -116,6 +116,8 @@ function handleKey(game, key, code) {
   if (k === 'e') { cycleSeed(S, 1); return true; }
   if (k === 'b') { openMarket(S); return true; }
   if (k === 'z') { endDay(S, 'sleep'); return true; }
+  if (k === 'h') { S.showHelp = !S.showHelp; playSound('click'); return true; }
+  if (k === 'c') { S.camZoom = !S.camZoom; playSound('click'); return true; }
   return false;
 }
 
@@ -143,8 +145,9 @@ function handleClick(game, x, y) {
     }
     return;
   }
+  if (pointIn(helpChipBox(S), x, y)) { S.showHelp = !S.showHelp; playSound('click'); return; }
   // Clicks on other HUD cards do nothing on the farm behind them.
-  for (const k of ['dayPanel', 'coinPanel', 'eventPanel', 'keysPanel', 'harvestPanel']) if (pointIn(LAYOUT[k], x, y)) return;
+  for (const k of ['dayPanel', 'coinPanel', 'eventPanel', 'harvestPanel']) if (pointIn(LAYOUT[k], x, y)) return;
   // The field is flat ground in front of every building, so a click on it is always a plot.
   const g = pointerGround(x, y);
   const tile = fieldTileAt(g.x, g.y);

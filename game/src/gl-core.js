@@ -138,7 +138,7 @@ const FS_LIT = `#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 in vec3 vW;
-uniform vec3 uColor, uSun, uEye, uFog;
+uniform vec3 uColor, uSun, uEye, uFog, uAmb, uSunCol;
 uniform float uAlpha, uFogNear, uFogFar, uGlow, uUseShadow;
 uniform mat4 uLVP;
 uniform sampler2DShadow uShadow;
@@ -159,7 +159,7 @@ void main() {
   float sh = uUseShadow > 0.5 ? shadowAt(vW) : 1.0;
   float d = max(dot(n, uSun), 0.0) * sh;
   float hemi = n.y * 0.5 + 0.5;
-  vec3 c = uColor * (0.34 + 0.2 * hemi + 0.72 * d);
+  vec3 c = uColor * ((0.34 + 0.2 * hemi) * uAmb + 0.72 * d * uSunCol);
   c = mix(c, uColor, uGlow);
   float f = clamp((length(vW - uEye) - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
   c = mix(c, uFog, f * 0.75);
@@ -230,7 +230,7 @@ function initGL3D(canvas) {
     GL3D.prog = glCompile(gl, VS_LIT, FS_LIT);
     GL3D.sky = glCompile(gl, VS_SKY, FS_SKY);
     GL3D.u = {};
-    for (const n of ['uVP', 'uM', 'uColor', 'uSun', 'uEye', 'uFog', 'uAlpha', 'uFogNear', 'uFogFar', 'uGlow', 'uUseShadow', 'uLVP', 'uShadow']) GL3D.u[n] = gl.getUniformLocation(GL3D.prog, n);
+    for (const n of ['uVP', 'uM', 'uColor', 'uSun', 'uEye', 'uFog', 'uAlpha', 'uFogNear', 'uFogFar', 'uGlow', 'uUseShadow', 'uLVP', 'uShadow', 'uAmb', 'uSunCol']) GL3D.u[n] = gl.getUniformLocation(GL3D.prog, n);
     // Sun shadow map: a depth texture rendered from the sun, sampled with hardware PCF.
     GL3D.depth = glCompile(gl, VS_DEPTH, FS_DEPTH);
     GL3D.du = { vp: gl.getUniformLocation(GL3D.depth, 'uVP'), m: gl.getUniformLocation(GL3D.depth, 'uM') };
@@ -285,7 +285,10 @@ function hexColor(h) {
 // The camera looks over the farm from the south, tilted down at the field.
 const CAMERA = { eye: [640, 380, 1100], target: [640, 0, 300], fov: 0.85 };
 
-const SUN_DIR = v3norm([-0.7, 0.55, 0.22]);
+let SUN_DIR = v3norm([-0.7, 0.55, 0.22]);
+// Light set by the renderer for the time of day: ambient tint, sun tint, sun direction.
+const LIGHT = { amb: [1, 1, 1], sun: [1, 1, 1] };
+function setLight(amb, sun, dir) { LIGHT.amb = amb; LIGHT.sun = sun; SUN_DIR = v3norm(dir); }
 
 // Pass 1: depth from the sun over the farm. Every opaque mesh drawn until beginFrame3D lands
 // in the shadow map.
@@ -332,6 +335,8 @@ function beginFrame3D(skyTop, skyMid, skyLow, fog) {
   gl.useProgram(GL3D.prog);
   gl.uniformMatrix4fv(GL3D.u.uVP, false, GL3D.vp);
   gl.uniform3fv(GL3D.u.uSun, SUN_DIR);
+  gl.uniform3fv(GL3D.u.uAmb, LIGHT.amb);
+  gl.uniform3fv(GL3D.u.uSunCol, LIGHT.sun);
   gl.uniform1f(GL3D.u.uUseShadow, GL3D.shadowOk ? 1 : 0);
   if (GL3D.shadowOk) {
     gl.uniformMatrix4fv(GL3D.u.uLVP, false, GL3D.lvp);

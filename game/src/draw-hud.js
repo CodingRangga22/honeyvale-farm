@@ -5,7 +5,9 @@ function drawHud(ctx, S) {
   drawDayPanel(ctx, S);
   drawCoinPanel(ctx, S);
   drawEventPanel(ctx, S);
-  drawKeysPanel(ctx);
+  // Night summaries cover the farm: only the top bar stays, so the screen reads as one card.
+  if (S.screen === 'summary' || S.screen === 'yearend') return;
+  if (helpOpen(S)) drawKeysPanel(ctx); else drawHelpChip(ctx);
   drawToolbar(ctx, S);
   drawSeedPanel(ctx, S);
   drawHarvestPanel(ctx, S);
@@ -93,8 +95,26 @@ const KEY_GUIDE = [
   [['B'], 'MARKET'],
   [['Z'], 'SLEEP'],
   [['P', 'M'], 'PAUSE'],
+  [['C'], 'ZOOM'],
+  [['H'], 'HIDE'],
   [['CLICK'], 'WALK+USE'],
 ];
+
+// The full controls card shows on the title and on day 1; after that a small H chip opens it.
+function helpOpen(S) {
+  return S.screen === 'title' || !!S.showHelp;
+}
+
+function helpChipBox(S) {
+  return helpOpen(S) ? LAYOUT.keysPanel : LAYOUT.helpChip;
+}
+
+function drawHelpChip(ctx) {
+  const b = LAYOUT.helpChip;
+  drawPanel(ctx, b);
+  drawKeyCap(ctx, 'H', b.x + 10, b.y + 8, 24);
+  drawText(ctx, 'HELP', b.x + b.w - 14, b.y + b.h / 2, 18, PAL.gold, 'right');
+}
 
 function drawKeysPanel(ctx) {
   const b = LAYOUT.keysPanel;

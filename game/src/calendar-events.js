@@ -44,6 +44,9 @@ function eventLine(ev) {
 }
 
 function startDay(S) {
+  // The controls card is open on the first day, then folds into the H chip.
+  if (S.day === 1) S.showHelp = true; else if (S.day === 2) S.showHelp = false;
+  if ((S.day - 1) % DAYS_PER_SEASON === 0) S.seasonLog = newSeasonLog();
   S.clock = DAY_START_MIN;
   S.energy = MAX_ENERGY;
   S.log = newDayLog();
@@ -82,7 +85,7 @@ function payShipment(S) {
     S.coins += v;
     S.log.earned += v;
     S.log.shipped += v;
-    S.yearLog.earned += v;
+    logYear(S, 'earned', v);
   }
   return v;
 }
@@ -96,7 +99,7 @@ function feedHens(S) {
   if (fed > 0) {
     S.eggs += fed;
     S.log.eggs += fed;
-    S.yearLog.eggs += fed;
+    logYear(S, 'eggs', fed);
   }
   S.hungryHens = S.hens - fed;
 }
@@ -110,14 +113,14 @@ function beeSwarm(S) {
   const hits = shuffleWith(S.rng, growing).slice(0, 5);
   for (const i of hits) S.plots[i].bee = true;
   S.beeJars += 3;
-  S.yearLog.pollinated += hits.length;
+  logYear(S, 'pollinated', hits.length);
   S.log.notes.push('Wild bees pollinated ' + hits.length + ' crops, +3 jars');
 }
 
 // Noon on a storm day: wind gusts hit three plots; a dry crop under one is uprooted.
 function stormGust(S) {
   S.stormDone = true;
-  S.yearLog.storms++;
+  logYear(S, 'storms', 1);
   const cells = [];
   for (let i = 0; i < S.unlockedRows * FIELD_COLS; i++) cells.push(i);
   const hits = shuffleWith(S.rng, cells).slice(0, 3);
@@ -196,6 +199,8 @@ function endDay(S, reason) {
     coins: S.coins,
     newSeason: null,
     withered: 0,
+    seasonEnd: S.day % DAYS_PER_SEASON === 0,
+    seasonLog: JSON.parse(JSON.stringify(S.seasonLog)),
   };
   if (S.day >= YEAR_DAYS) {
     S.summary = summary;

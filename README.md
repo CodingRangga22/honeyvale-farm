@@ -1,4 +1,4 @@
-# Honeyvale Farm - bees pollinate crops for x2 harvest, 12 crops, 3D valley
+# Honeyvale Farm - bees double your harvest, Storm and Market Surge events, hives, hens, cows, 12 crops
 
 ![rank](https://make.fun/badge/best-farming-game-20261210-0800/CodingRangga22/honeyvale-farm/rank.svg)
 ![reward](https://make.fun/badge/best-farming-game-20261210-0800/CodingRangga22/honeyvale-farm/reward.svg)
@@ -29,8 +29,12 @@ and wild bee swarms pollinate 5 crops at once.
 - Named events, forecast one day ahead: BEE SWARM (5 crops pollinated, +3 jars), STORM
   (noon wind uproots dry crops on 3 plots), HEAT WAVE (soil dries at 1 PM), MARKET SURGE
   (one crop sells x3) and BLOSSOM RAIN (waters the field).
-- Full loop: title screen, play, day-end summary every night, year-end summary after day 28,
-  restart.
+- Light follows the clock: morning, full day, golden hour, dusk and night with the moon,
+  stars and glowing string lights. Storms darken the sky with heavy rain and lightning, and
+  the crops lean in the wind.
+- Full loop: title screen, play, a summary every night, a Season Complete recap (star grade,
+  earnings, harvests doubled by bees, best crop) on the last night of each season, a year-end
+  summary after day 28, restart.
 
 ## Controls
 
@@ -44,6 +48,8 @@ and wild bee swarms pollinate 5 crops at once.
 | Z | sleep: end the day |
 | P | pause (R restarts the year) |
 | M | mute |
+| C | close camera that follows the farmer |
+| H | show or hide the controls card |
 | Mouse | click a plot to walk there and use the tool; click the bin, cart, house or a cow; click tools, seeds, MARKET, SLEEP |
 
 ## Run it
@@ -69,7 +75,7 @@ the dossier with the vendored make.fun library; set `MAKEFUN_OUTPUT_DIR=out` to 
 - `game/src/draw-*.js` HUD and screens, plus the 2D fallback world, all drawn with code
 - `game/src/input.js` keyboard and mouse
 - `game/src/autofarmer.js` scripted farmer for the title demo farm and screenshots
-- `game/src/shots.js` `?shot=start|play|end|market` scenes used for the screenshots
+- `game/src/shots.js` `?shot=start|play|end|bees|market` scenes used for the screenshots
 - `tools/` headless Chrome screenshot capture, play test and year simulation
 
 ## License
