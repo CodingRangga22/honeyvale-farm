@@ -1,4 +1,4 @@
-// What each tool does to a field plot: hoe, watering can, seed bag, harvest sickle and ash scoop.
+// What each tool does to a field plot: hoe, watering can, seed bag, harvest sickle and bee jar.
 // Every action spends energy; at 0 energy the farmer must sleep.
 
 function plotLocked(S, row) {
@@ -12,13 +12,12 @@ function useTool(S, col, row) {
   const tool = TOOLS[S.tool];
   if (S.energy < tool.energy) { showToast(S, 'Too tired! Press Z to sleep', PAL.bad); playSound('deny'); return false; }
   S.player.swing = 1;
-  S.player.face = col >= S.player.col ? 1 : -1;
   let done = false;
   if (tool.id === 'hoe') done = actHoe(S, plot, col, row);
   else if (tool.id === 'can') done = actWater(S, col, row);
   else if (tool.id === 'seed') done = actPlant(S, plot, col, row);
   else if (tool.id === 'sickle') done = actHarvest(S, plot, col, row);
-  else if (tool.id === 'ash') done = actSpreadAsh(S, plot, col, row);
+  else if (tool.id === 'bees') done = actReleaseBees(S, plot, col, row);
   if (done) S.energy = Math.max(0, S.energy - tool.energy);
   return done;
 }
@@ -74,14 +73,14 @@ function actPlant(S, plot, col, row) {
 
 function harvestYield(plot) {
   const crop = CROP_BY_ID[plot.plant.id];
-  return crop.yield * (plot.ash ? ASH_YIELD_MULT : 1);
+  return crop.yield * (plot.bee ? BEE_YIELD_MULT : 1);
 }
 
 function actHarvest(S, plot, col, row) {
   if (!plot.plant) { showToast(S, 'Nothing to cut here', PAL.textDim); return false; }
   if (plot.plant.dead) {
     plot.plant = null; plot.scorch = 0;
-    burst(S, col, row, PAL.ash, 8);
+    burst(S, col, row, PAL.soilDry, 8);
     playSound('hoe');
     return true;
   }
@@ -92,57 +91,91 @@ function actHarvest(S, plot, col, row) {
   addCount(S.log.harvested, id, n);
   S.yearLog.harvested += n;
   plot.plant = null;
-  plot.ash = false;
-  floatText(S, col, row, '+' + n + (n > CROP_BY_ID[id].yield ? ' ASH x2' : ''), PAL.gold);
+  plot.bee = false;
+  floatText(S, col, row, '+' + n + (n > CROP_BY_ID[id].yield ? ' BEES x2' : ''), PAL.gold);
   burst(S, col, row, CROP_BY_ID[id].fruit, 14);
   playSound('harvest');
   return true;
 }
 
-function actSpreadAsh(S, plot, col, row) {
-  if (!plot.tilled) { showToast(S, 'Ash goes on tilled soil', PAL.bad); playSound('deny'); return false; }
-  if (plot.ash) { showToast(S, 'This soil is already ashed', PAL.textDim); return false; }
-  if (S.ashBin <= 0) { showToast(S, 'Ash bin empty: wait for an eruption or buy ash', PAL.bad); playSound('deny'); return false; }
-  S.ashBin--;
-  plot.ash = true;
-  S.log.ashed++;
-  burst(S, col, row, PAL.ashLight, 12);
-  playSound('ash');
+// Release a jar of bees on a growing crop: the bees pollinate it and the harvest doubles.
+function actReleaseBees(S, plot, col, row) {
+  if (!plot.plant || plot.plant.dead) { showToast(S, 'Bees need a growing crop to pollinate', PAL.bad); playSound('deny'); return false; }
+  if (plot.bee) { showToast(S, 'Already pollinated', PAL.textDim); return false; }
+  if (S.beeJars <= 0) { showToast(S, 'No bee jars: hives fill 1 each morning, or buy one', PAL.bad); playSound('deny'); return false; }
+  S.beeJars--;
+  plot.bee = true;
+  S.log.pollinated++;
+  S.yearLog.pollinated++;
+  burst(S, col, row, PAL.bee, 12);
+  playSound('bees');
   return true;
 }
 
-// Grid walking: one tile per step, tweened in the update loop.
-function stepPlayer(S, dc, dr) {
-  const p = S.player;
-  if (dc !== 0) p.face = dc > 0 ? 1 : -1;
-  const col = Math.max(0, Math.min(FIELD_COLS - 1, p.col + dc));
-  const row = Math.max(0, Math.min(FIELD_ROWS - 1, p.row + dr));
-  p.col = col; p.row = row;
-  p.path = null;
+// SPACE: talk to or use what the farmer stands at (bin, cart, house door, cow), else swing the
+// selected tool at the field tile in front of the farmer.
+function useAction(S) {
+  const it = nearestInteractable(S, 64);
+  if (it) return interact(S, it);
+  const t = frontTile(S);
+  if (!plotAt(S, t.col, t.row)) { showToast(S, 'Face a field plot to use the ' + TOOLS[S.tool].name, PAL.textDim); return false; }
+  return useTool(S, t.col, t.row);
 }
 
+function setFacing(p, dx, dy) {
+  if (Math.abs(dx) > Math.abs(dy)) { p.dir = dx > 0 ? 'right' : 'left'; p.face = dx > 0 ? 1 : -1; }
+  else if (dy !== 0) p.dir = dy > 0 ? 'down' : 'up';
+}
+
+// Mouse: walk to the spot below a plot, face it and use the tool; or walk to a place and use it.
 function walkThenUse(S, col, row) {
-  S.player.path = { col: col, row: row, use: true };
-  if (col !== S.player.col) S.player.face = col > S.player.col ? 1 : -1;
-  S.player.col = col; S.player.row = row;
+  const c = tileCenter(col, row + 1);
+  S.player.path = { x: c.x, y: c.y + 4, dir: 'up', tile: { col: col, row: row } };
+}
+
+function walkThenInteract(S, it) {
+  S.player.path = { x: it.x, y: it.y, dir: it.kind === 'house' ? 'up' : null, target: it };
+}
+
+function finishPath(S) {
+  const p = S.player;
+  const path = p.path;
+  p.path = null;
+  if (path.dir) p.dir = path.dir;
+  if (path.tile) useTool(S, path.tile.col, path.tile.row);
+  else if (path.target) interact(S, path.target);
 }
 
 function updatePlayer(S, dt) {
   const p = S.player;
-  const target = tileCenter(p.col, p.row);
-  const dx = target.x - p.x;
-  const dy = target.y - p.y;
-  const dist = Math.hypot(dx, dy);
-  const speed = 520;
-  if (dist > 1) {
-    const step = Math.min(dist, speed * dt);
-    p.x += (dx / dist) * step;
-    p.y += (dy / dist) * step;
-    p.walkT += dt * 10;
+  p.moving = false;
+  if (p.path) {
+    const dx = p.path.x - p.x, dy = p.path.y - p.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 3) { p.x = p.path.x; p.y = p.path.y; finishPath(S); }
+    else {
+      const step = Math.min(dist, WALK_SPEED * 1.6 * dt);
+      p.x += dx / dist * step; p.y += dy / dist * step;
+      setFacing(p, dx, dy);
+      p.moving = true;
+    }
   } else {
-    p.x = target.x; p.y = target.y;
-    if (p.path && p.path.use) { p.path = null; useTool(S, p.col, p.row); }
+    let mx = 0, my = 0;
+    const k = S.keys;
+    if (k.left) mx -= 1;
+    if (k.right) mx += 1;
+    if (k.up) my -= 1;
+    if (k.down) my += 1;
+    if (mx || my) {
+      const len = Math.hypot(mx, my);
+      const vx = mx / len * WALK_SPEED * dt, vy = my / len * WALK_SPEED * dt;
+      if (!feetBlocked(p.x + vx, p.y)) p.x += vx;
+      if (!feetBlocked(p.x, p.y + vy)) p.y += vy;
+      setFacing(p, mx, my);
+      p.moving = true;
+    }
   }
+  if (p.moving) p.walkT += dt * 12;
   if (p.swing > 0) p.swing = Math.max(0, p.swing - dt * 3.2);
 }
 

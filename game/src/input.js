@@ -3,8 +3,21 @@
 function installInput(canvas, game) {
   window.addEventListener('keydown', function (e) {
     unlockAudio();
+    const dir = moveKeyDir(e.key);
+    if (dir && game.S.screen === 'play' && !game.S.paused) {
+      game.S.keys[dir] = true;
+      game.S.player.path = null;
+      e.preventDefault();
+      return;
+    }
+    if (e.repeat) return;
     if (handleKey(game, e.key, e.code)) e.preventDefault();
   });
+  window.addEventListener('keyup', function (e) {
+    const dir = moveKeyDir(e.key);
+    if (dir) game.S.keys[dir] = false;
+  });
+  window.addEventListener('blur', function () { game.S.keys = {}; });
   canvas.addEventListener('mousedown', function (e) {
     unlockAudio();
     canvas.focus();
@@ -17,6 +30,12 @@ function installInput(canvas, game) {
     game.S.hoverTile = fieldTileAt(pt.x, pt.y);
   });
   canvas.addEventListener('mouseleave', function () { game.S.hoverTile = null; });
+}
+
+const MOVE_KEYS = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down' };
+
+function moveKeyDir(key) {
+  return MOVE_KEYS[key] || null;
 }
 
 function canvasPoint(canvas, e) {
@@ -75,7 +94,6 @@ function handleKey(game, key, code) {
     if (k === 'ArrowUp' || k === 'w') { S.shopIndex = (S.shopIndex + n - 1) % n; playSound('click'); return true; }
     if (k === 'ArrowDown' || k === 's') { S.shopIndex = (S.shopIndex + 1) % n; playSound('click'); return true; }
     if (k === 'Enter' || k === ' ') { buyRow(S, marketRows(S)[S.shopIndex]); return true; }
-    if (k === 'x') { sellAll(S); return true; }
     if (k === 'b' || k === 'Escape') { closeMarket(S); return true; }
     return false;
   }
@@ -85,12 +103,8 @@ function handleKey(game, key, code) {
     if (k === 'r') { restartYear(game); return true; }
     return false;
   }
-  if (k === 'ArrowLeft' || k === 'a') { stepPlayer(S, -1, 0); return true; }
-  if (k === 'ArrowRight' || k === 'd') { stepPlayer(S, 1, 0); return true; }
-  if (k === 'ArrowUp' || k === 'w') { stepPlayer(S, 0, -1); return true; }
-  if (k === 'ArrowDown' || k === 's') { stepPlayer(S, 0, 1); return true; }
   if (k >= '1' && k <= '5') { S.tool = Number(k) - 1; playSound('click'); return true; }
-  if (k === ' ' || k === 'j' || k === 'Enter') { useTool(S, S.player.col, S.player.row); return true; }
+  if (k === ' ' || k === 'j' || k === 'Enter') { useAction(S); return true; }
   if (k === 'q') { cycleSeed(S, -1); return true; }
   if (k === 'e') { cycleSeed(S, 1); return true; }
   if (k === 'b') { openMarket(S); return true; }
@@ -125,5 +139,9 @@ function handleClick(game, x, y) {
     return;
   }
   const tile = fieldTileAt(x, y);
-  if (tile) walkThenUse(S, tile.col, tile.row);
+  if (tile) { walkThenUse(S, tile.col, tile.row); return; }
+  const it = interactableAt(S, x, y);
+  if (it) { walkThenInteract(S, it); return; }
+  // Anywhere else on the farm: walk there.
+  if (!feetBlocked(x, y)) S.player.path = { x: x, y: y, dir: null };
 }

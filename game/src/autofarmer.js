@@ -27,11 +27,16 @@ function botStockSeeds(S, each) {
   }
 }
 
-// One morning of chores: cut, sell, shop, plant, water, ash, then till new land.
+function botBuy(S, kind) {
+  return buyRow(S, marketRows(S).find(function (r) { return r.kind === kind; }));
+}
+
+// One morning of chores: milk, cut, ship, shop, plant, water, send bees, then till new land.
 // Options: harvestLimit (leave other ripe crops standing), noSell, stock (seed packets to keep).
 function botMorning(S, opts) {
   const o = opts || {};
   const plots = botPlots(S, Math.min(S.unlockedRows * FIELD_COLS, 8 + (S.day - 1) * 4));
+  for (let i = 0; i < S.cows; i++) milkCow(S, i);
   let cut = 0;
   for (const pc of plots) {
     const p = plotAt(S, pc[0], pc[1]);
@@ -39,8 +44,10 @@ function botMorning(S, opts) {
     if (p.plant.dead) botUse(S, 'sickle', pc[0], pc[1]);
     else if (growthStage(p.plant) === 4 && (o.harvestLimit === undefined || cut < o.harvestLimit)) { botUse(S, 'sickle', pc[0], pc[1]); cut++; }
   }
-  if (!o.noSell && harvestValue(S) > 0) sellAll(S);
-  if (S.hens < 2 && S.coins >= HEN_COST + 140) buyRow(S, marketRows(S).find(function (r) { return r.kind === 'hen'; }));
+  if (!o.noSell && harvestValue(S) > 0) shipAll(S);
+  if (S.cows < 1 && S.coins >= COW_COST + 30 && S.day > 5) botBuy(S, 'cow');
+  if (S.hens < 2 && S.coins >= HEN_COST + 140) botBuy(S, 'hen');
+  if (S.hives < 2 && S.coins >= HIVE_COST + 160 && S.day > 4) botBuy(S, 'hive');
   if (S.unlockedRows < FIELD_ROWS && S.coins >= EXPAND_COST + 160 && S.day > 12) buyRow(S, marketRows(S).find(function (r) { return r.kind === 'field'; }));
   if (S.canLevel === 0 && S.coins >= CAN_UPGRADE_COST + 200) buyRow(S, marketRows(S).find(function (r) { return r.kind === 'can'; }));
   let planted = 0;
@@ -69,8 +76,8 @@ function botMorning(S, opts) {
   }
   for (const pc of plots) {
     const p = plotAt(S, pc[0], pc[1]);
-    if (S.ashBin <= 1 || S.energy < 20) break;
-    if (p.tilled && p.plant && !p.ash) botUse(S, 'ash', pc[0], pc[1]);
+    if (S.beeJars <= 1 || S.energy < 20) break;
+    if (p.plant && !p.plant.dead && !p.bee) botUse(S, 'bees', pc[0], pc[1]);
   }
   if (!o.noTill) {
     for (const pc of plots) {
@@ -100,7 +107,7 @@ function botPlayUntil(seed, day) {
 }
 
 function makeDemoFarm() {
-  const S = botPlayUntil(DEMO_SEED, 12);
+  const S = botPlayUntil(DEMO_SEED, 14);
   botMorning(S, { waterLimit: 9, harvestLimit: 2, noSell: true, stock: 3 });
   S.clock = 9 * 60 + 40;
   S.tool = 1;

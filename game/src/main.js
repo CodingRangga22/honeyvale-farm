@@ -27,14 +27,16 @@ function updateGame(S, dt) {
 function renderGame(ctx, S) {
   ctx.clearRect(0, 0, SCREEN_W, SCREEN_H);
   drawSky(ctx, S);
-  drawVolcano(ctx, S);
   drawGround(ctx, S);
+  drawFarmstead(ctx, S);
+  drawBeehives(ctx, S);
   drawField(ctx, S);
   if (S.screen === 'play') drawTileCursor(ctx, S);
   drawCropsAndFarmer(ctx, S);
   drawWeather(ctx, S);
   drawDusk(ctx, S);
   drawParticles(ctx, S);
+  if (S.screen === 'play') drawPlaceHint(ctx, S);
   drawHud(ctx, S);
   if (S.screen === 'title') drawTitleOverlay(ctx, S);
   else if (S.screen === 'market') drawMarket(ctx, S);
@@ -43,16 +45,26 @@ function renderGame(ctx, S) {
   if (S.paused && S.screen === 'play') drawPause(ctx);
 }
 
-// Crops in rows above the farmer are drawn first, so the farmer stands in front of them.
+// Crops in rows above the farmer's feet are drawn first, so the farmer stands in front of them.
+// Above the field the farmer walks in front of the buildings; below it, in front of every crop.
 function drawCropsAndFarmer(ctx, S) {
-  const pr = Math.round((S.player.y - FIELD_Y - TILE / 2) / TILE);
+  const feetRow = Math.floor((S.player.y - FIELD_Y) / TILE);
+  let drawn = false;
+  if (feetRow < 0) { drawFarmer(ctx, S); drawn = true; }
   for (let r = 0; r < FIELD_ROWS; r++) {
     for (let c = 0; c < FIELD_COLS; c++) {
       const p = plotAt(S, c, r);
-      if (p.plant) drawCrop(ctx, p.plant, FIELD_X + c * TILE + TILE / 2, FIELD_Y + (r + 1) * TILE, S.time);
+      if (!p.plant) continue;
+      const x = FIELD_X + c * TILE + TILE / 2, y = FIELD_Y + (r + 1) * TILE - 4;
+      ctx.save();
+      ctx.translate(x, y); ctx.scale(CROP_SCALE, CROP_SCALE);
+      drawCrop(ctx, p.plant, 0, 0, S.time);
+      ctx.restore();
+      if (p.bee && !p.plant.dead && (c + r) % 2 === 0) drawBeeIcon(ctx, x + Math.sin(S.time * 3 + c) * 16, y - 48 + Math.cos(S.time * 4 + r) * 6, 7);
     }
-    if (r === pr) drawFarmer(ctx, S);
+    if (!drawn && r === feetRow) { drawFarmer(ctx, S); drawn = true; }
   }
+  if (!drawn) drawFarmer(ctx, S);
 }
 
 let lastFrame = 0;
@@ -80,7 +92,7 @@ function boot() {
   }
   installInput(canvas, game);
   canvas.focus();
-  window.ashfall = game;
+  window.honeyvale = game;
   renderGame(ctx, game.S);
   window.shotReady = true;
   requestAnimationFrame(frame);

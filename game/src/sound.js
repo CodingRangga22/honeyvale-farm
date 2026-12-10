@@ -29,7 +29,7 @@ const SOUND_TABLE = {
   water: function () { tone(900, 0.18, 'sine', 0.06, 0.5); },
   plant: function () { tone(520, 0.08, 'triangle', 0.08, 1.3); },
   harvest: function () { tone(660, 0.08, 'square', 0.06); setTimeout(function () { tone(990, 0.12, 'square', 0.06); }, 70); },
-  ash: function () { tone(220, 0.2, 'sawtooth', 0.04, 0.5); },
+  bees: function () { tone(240, 0.25, 'sawtooth', 0.03, 1.15); setTimeout(function () { tone(260, 0.2, 'sawtooth', 0.03, 0.9); }, 120); },
   deny: function () { tone(160, 0.15, 'square', 0.05, 0.8); },
   coins: function () { tone(1200, 0.07, 'square', 0.05); setTimeout(function () { tone(1600, 0.1, 'square', 0.05); }, 60); },
   buy: function () { tone(780, 0.1, 'triangle', 0.08, 1.2); },

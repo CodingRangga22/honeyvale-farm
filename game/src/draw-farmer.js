@@ -1,5 +1,5 @@
 // The farmer, Juno, in a wide straw hat and teal overalls, holding the selected tool.
-// Tools swing on use and land on the tile under the gold cursor.
+// Tools swing on use and land on the tile under the gold cursor (the tile the farmer faces).
 
 function drawToolShape(ctx, id, s) {
   // Drawn pointing up from the grip at (0,0); s is the tool length.
@@ -34,15 +34,16 @@ function drawToolShape(ctx, id, s) {
     ctx.arc(s * 0.22, -s * 0.62, s * 0.3, Math.PI * 0.85, Math.PI * 2.05);
     ctx.arc(s * 0.22, -s * 0.56, s * 0.2, Math.PI * 2.05, Math.PI * 0.85, true);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-  } else if (id === 'ash') {
-    ctx.fillStyle = '#b07a3a';
-    ctx.fillRect(-3, -s * 0.5, 6, s * 0.5); ctx.strokeRect(-3, -s * 0.5, 6, s * 0.5);
-    ctx.fillStyle = '#7a6f78';
-    ctx.beginPath(); ctx.moveTo(-s * 0.26, -s * 0.5); ctx.lineTo(s * 0.26, -s * 0.5); ctx.lineTo(s * 0.2, -s * 0.88); ctx.lineTo(-s * 0.2, -s * 0.88); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = PAL.ashLight;
-    ctx.beginPath(); ctx.ellipse(0, -s * 0.86, s * 0.2, s * 0.08, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = PAL.ember; ctx.fillRect(-4, -s * 0.9, 5, 5);
+  } else if (id === 'bees') {
+    // A glass jar of bees with a honey-gold lid.
+    ctx.fillStyle = 'rgba(210, 240, 255, 0.9)';
+    roundRectPath(ctx, -s * 0.3, -s * 0.72, s * 0.6, s * 0.62, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = PAL.honey;
+    roundRectPath(ctx, -s * 0.34, -s * 0.84, s * 0.68, s * 0.14, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 178, 30, 0.55)';
+    ctx.fillRect(-s * 0.28, -s * 0.28, s * 0.56, s * 0.16);
+    drawBeeIcon(ctx, -s * 0.1, -s * 0.5, s * 0.12);
+    drawBeeIcon(ctx, s * 0.12, -s * 0.34, s * 0.1);
   }
 }
 
@@ -54,7 +55,7 @@ function drawFarmer(ctx, S) {
   const tool = TOOLS[S.tool];
   ctx.save();
   ctx.translate(x, y - bob);
-  ctx.scale(1.2, 1.2);
+  ctx.scale(1.1, 1.1);
   ctx.lineWidth = 3;
   ctx.strokeStyle = PAL.ink;
   ctx.lineJoin = 'round';

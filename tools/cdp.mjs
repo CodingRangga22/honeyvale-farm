@@ -82,6 +82,15 @@ export async function pressKey(cdp, key) {
   await sleep(40);
 }
 
+// Holds a key down for `ms` milliseconds, the way a player walks with WASD or the arrows.
+export async function holdKey(cdp, key, ms) {
+  const code = KEY_CODES[key] ?? key.toUpperCase().charCodeAt(0);
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key, windowsVirtualKeyCode: code, text: key.length === 1 ? key : undefined });
+  await sleep(ms);
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, windowsVirtualKeyCode: code });
+  await sleep(40);
+}
+
 export async function click(cdp, x, y) {
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
   await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });

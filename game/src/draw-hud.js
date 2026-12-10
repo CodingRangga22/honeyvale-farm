@@ -98,17 +98,19 @@ function drawHarvestPanel(ctx, S) {
   for (let i = 0; i < rows.length; i++) {
     const y = b.y + 52 + i * 46;
     const r = rows[i];
-    if (r.id === 'egg') { drawEggIcon(ctx, b.x + 32, y + 21, 14); drawText(ctx, 'EGG', b.x + 56, y + 21, 19, PAL.text); }
-    else { drawCropIcon(ctx, r.id, b.x + 32, y + 14, 34); drawText(ctx, CROP_BY_ID[r.id].short, b.x + 56, y + 21, 19, PAL.text); }
+    if (r.id === 'egg') drawEggIcon(ctx, b.x + 32, y + 21, 14);
+    else if (r.id === 'milk') drawMilkIcon(ctx, b.x + 32, y + 21, 15);
+    else drawCropIcon(ctx, r.id, b.x + 32, y + 14, 34);
+    drawText(ctx, itemName(r.id), b.x + 56, y + 21, 19, PAL.text);
     drawText(ctx, String(r.n), b.x + b.w - 20, y + 21, 30, PAL.text, 'right');
   }
-  // Ash bin sits on its own line at the bottom.
+  // Bee jars sit on their own line at the bottom.
   const ay = b.y + b.h - 34;
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillStyle = 'rgba(255, 210, 60, 0.16)';
   roundRectPath(ctx, b.x + 8, ay - 20, b.w - 16, 40, 8); ctx.fill();
-  drawAshIcon(ctx, b.x + 32, ay - 2, 15);
-  drawText(ctx, 'ASH BIN', b.x + 56, ay, 19, PAL.ashLight);
-  drawText(ctx, String(S.ashBin), b.x + b.w - 20, ay, 30, PAL.text, 'right');
+  drawBeeIcon(ctx, b.x + 32, ay + 2, 13);
+  drawText(ctx, 'BEE JARS', b.x + 56, ay, 19, PAL.bee);
+  drawText(ctx, String(S.beeJars), b.x + b.w - 20, ay, 30, PAL.text, 'right');
 }
 
 function drawEventPanel(ctx, S) {
@@ -142,26 +144,28 @@ function drawHen(ctx, x, y, s, t) {
   ctx.restore();
 }
 
+// Animals: hens and eggs, cows and milk, beehives. Each line has an icon, a count and a max.
 function drawCoopPanel(ctx, S) {
   const b = LAYOUT.coopPanel;
   drawPanel(ctx, b);
-  drawText(ctx, 'HENS', b.x + 16, b.y + 24, 22, PAL.gold);
-  drawText(ctx, S.hens + '/' + MAX_HENS, b.x + 82, b.y + 24, 22, PAL.text);
-  drawEggIcon(ctx, b.x + 170, b.y + 24, 12);
-  drawText(ctx, String(S.eggs), b.x + b.w - 16, b.y + 24, 26, PAL.text, 'right');
-  if (S.hens === 0) {
-    drawText(ctx, 'Buy a hen: ' + HEN_COST + 'c', b.x + 16, b.y + 62, 18, PAL.textDim);
-    drawText(ctx, 'Eggs for wheat', b.x + 16, b.y + 92, 18, PAL.textDim);
-  } else {
-    for (let i = 0; i < S.hens; i++) drawHen(ctx, b.x + 40 + i * 56, b.y + 78, 1.25, S.time * 3 + i);
-    drawText(ctx, '1 wheat = 1 egg', b.x + b.w - 16, b.y + 106, 14, PAL.textDim, 'right');
+  drawText(ctx, 'ANIMALS', b.x + 16, b.y + 22, 20, PAL.gold);
+  const lines = [
+    { draw: function (x, y) { drawHen(ctx, x, y + 4, 0.95, S.time * 3); }, name: 'HENS', n: S.hens, max: MAX_HENS },
+    { draw: function (x, y) { drawMilkIcon(ctx, x, y, 12); }, name: 'COWS', n: S.cows, max: MAX_COWS },
+    { draw: function (x, y) { drawBeeIcon(ctx, x, y + 2, 11); }, name: 'HIVES', n: S.hives, max: MAX_HIVES },
+  ];
+  for (let i = 0; i < lines.length; i++) {
+    const y = b.y + 48 + i * 25;
+    lines[i].draw(b.x + 30, y);
+    drawText(ctx, lines[i].name, b.x + 54, y, 17, PAL.text);
+    drawText(ctx, lines[i].n + '/' + lines[i].max, b.x + b.w - 16, y, 20, lines[i].n > 0 ? PAL.text : PAL.textDim, 'right');
   }
 }
 
 const KEY_GUIDE = [
   [['W', 'A', 'S', 'D'], 'MOVE'],
   [['1-5'], 'PICK TOOL'],
-  [['SPACE'], 'USE TOOL'],
+  [['SPACE'], 'USE / TALK'],
   [['Q', 'E'], 'SEED TYPE'],
   [['B'], 'MARKET'],
   [['Z'], 'SLEEP'],
@@ -191,14 +195,14 @@ function drawToolbar(ctx, S) {
     const box = toolbarSlot(i);
     const sel = i === S.tool;
     const lifted = sel ? { x: box.x, y: box.y - 8, w: box.w, h: box.h } : box;
-    drawPanel(ctx, lifted, { fill: sel ? '#6a2a1f' : PAL.panel, edge: sel ? PAL.gold : PAL.panelEdgeDim, lineWidth: sel ? 5 : 3 });
+    drawPanel(ctx, lifted, { fill: sel ? '#8a4a1a' : PAL.panel, edge: sel ? PAL.gold : PAL.panelEdgeDim, lineWidth: sel ? 5 : 3 });
     ctx.save();
     ctx.translate(lifted.x + lifted.w / 2 + (TOOLS[i].id === 'sickle' ? -8 : 0), lifted.y + 62);
     drawToolShape(ctx, TOOLS[i].id, 52);
     ctx.restore();
     drawKeyCap(ctx, TOOLS[i].key, lifted.x + 6, lifted.y + 6, 24);
     drawText(ctx, TOOLS[i].name, lifted.x + lifted.w / 2, lifted.y + lifted.h - 12, 15, sel ? PAL.gold : PAL.text, 'center');
-    if (TOOLS[i].id === 'ash') drawText(ctx, String(S.ashBin), lifted.x + lifted.w - 10, lifted.y + 18, 20, PAL.text, 'right');
+    if (TOOLS[i].id === 'bees') drawText(ctx, String(S.beeJars), lifted.x + lifted.w - 10, lifted.y + 18, 20, PAL.text, 'right');
     if (TOOLS[i].id === 'seed') {
       const id = selectedSeedId(S);
       drawText(ctx, String(id ? (S.seeds[id] || 0) : 0), lifted.x + lifted.w - 10, lifted.y + 18, 20, PAL.text, 'right');
