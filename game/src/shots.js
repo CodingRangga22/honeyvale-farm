@@ -10,7 +10,10 @@ function stagePlayScene() {
   botMorning(S, { waterLimit: 10, plantLimit: 3, harvestLimit: 3, noSell: true, stock: 2 });
   S.clock = 11 * 60 + 20;
   S.tool = 1;
-  placePlayer(S, 4, 2);
+  // Juno stands right of a plot and waters it facing left, so the face shows in profile.
+  const c = tileCenter(5, 2);
+  S.player.x = c.x; S.player.y = c.y + 4;
+  S.player.dir = 'left';
   S.player.face = -1;
   S.player.swing = 0.12;
   S.particles = [];

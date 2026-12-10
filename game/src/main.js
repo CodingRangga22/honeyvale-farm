@@ -5,10 +5,17 @@ const ctx = canvas.getContext('2d');
 const shotName = shotNameFromUrl();
 const game = { S: null, frozen: false };
 
+const worldCanvas = document.getElementById('world');
+initGL3D(worldCanvas);
+
+// Both layers (3D world below, 2D HUD above) scale together to fit the window.
 function fitCanvas() {
   const k = Math.min(window.innerWidth / SCREEN_W, window.innerHeight / SCREEN_H);
-  canvas.style.width = Math.floor(SCREEN_W * k) + 'px';
-  canvas.style.height = Math.floor(SCREEN_H * k) + 'px';
+  for (const c of [canvas, worldCanvas]) {
+    c.style.width = Math.floor(SCREEN_W * k) + 'px';
+    c.style.height = Math.floor(SCREEN_H * k) + 'px';
+  }
+  if (!GL3D.ok) worldCanvas.style.display = 'none';
 }
 
 function updateGame(S, dt) {
@@ -26,17 +33,24 @@ function updateGame(S, dt) {
 
 function renderGame(ctx, S) {
   ctx.clearRect(0, 0, SCREEN_W, SCREEN_H);
-  drawSky(ctx, S);
-  drawGround(ctx, S);
-  drawFarmstead(ctx, S);
-  drawBeehives(ctx, S);
-  drawField(ctx, S);
-  if (S.screen === 'play') drawTileCursor(ctx, S);
-  drawCropsAndFarmer(ctx, S);
-  drawWeather(ctx, S);
-  drawDusk(ctx, S);
-  drawParticles(ctx, S);
-  if (S.screen === 'play') drawPlaceHint(ctx, S);
+  if (GL3D.ok) {
+    renderWorld3D(S);
+    drawOverlay3D(ctx, S);
+    drawWeather(ctx, S);
+    drawDusk(ctx, S);
+  } else {
+    drawSky(ctx, S);
+    drawGround(ctx, S);
+    drawFarmstead(ctx, S);
+    drawBeehives(ctx, S);
+    drawField(ctx, S);
+    if (S.screen === 'play') drawTileCursor(ctx, S);
+    drawCropsAndFarmer(ctx, S);
+    drawWeather(ctx, S);
+    drawDusk(ctx, S);
+    drawParticles(ctx, S);
+    if (S.screen === 'play') drawPlaceHint(ctx, S);
+  }
   drawHud(ctx, S);
   if (S.screen === 'title') drawTitleOverlay(ctx, S);
   else if (S.screen === 'market') drawMarket(ctx, S);

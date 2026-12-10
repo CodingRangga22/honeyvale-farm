@@ -85,7 +85,7 @@ function milkCow(S, i) {
   S.log.milk++;
   S.yearLog.milk++;
   const c = cowSpot(i, S.time);
-  S.particles.push({ x: c.x, y: c.y - 50, vx: 0, vy: -40, life: 1.2, max: 1.2, color: '#ff8fb0', text: '+1 MILK' });
+  S.particles.push({ x: c.x, y: c.y - 50, gx: c.x, gz: c.y, ix: c.x, iy: c.y - 100, vx: 0, vy: -40, life: 1.2, max: 1.2, color: '#ff8fb0', text: '+1 MILK' });
   playSound('harvest');
   return true;
 }

@@ -37,19 +37,19 @@ const MAX_COWS = 2;
 const MILK_ENERGY = 2;
 const NOON_MIN = 12 * 60;
 
-// Layout: left column, centre field, right column, each block 16px or more apart.
+// Layout: a slim top bar, a small controls card on the left and a bottom bar, so the 3D farm
+// fills the middle. Blocks are 16px apart; the top-right corner stays clear sky.
 const LAYOUT = {
-  dayPanel: { x: 16, y: 16, w: 256, h: 112 },
-  coinPanel: { x: 16, y: 144, w: 256, h: 120 },
-  seedPanel: { x: 16, y: 280, w: 256, h: 244 },
-  harvestPanel: { x: 16, y: 540, w: 256, h: 244 },
-  eventPanel: { x: 1008, y: 144, w: 256, h: 104 },
-  marketButton: { x: 1008, y: 264, w: 120, h: 60 },
-  sleepButton: { x: 1144, y: 264, w: 120, h: 60 },
-  coopPanel: { x: 1008, y: 340, w: 256, h: 120 },
-  keysPanel: { x: 1008, y: 476, w: 256, h: 308 },
-  toolbar: { x: 396, y: 680, slot: 88, gap: 12 },
-  toast: { y: 18, h: 40 },
+  dayPanel: { x: 16, y: 16, w: 300, h: 76 },
+  coinPanel: { x: 332, y: 16, w: 236, h: 76 },
+  eventPanel: { x: 584, y: 16, w: 300, h: 76 },
+  keysPanel: { x: 16, y: 108, w: 200, h: 292 },
+  toolbar: { x: 16, y: 692, slot: 84, gap: 10 },
+  seedPanel: { x: 502, y: 684, w: 300, h: 100 },
+  harvestPanel: { x: 818, y: 684, w: 300, h: 100 },
+  marketButton: { x: 1134, y: 684, w: 130, h: 46 },
+  sleepButton: { x: 1134, y: 738, w: 130, h: 46 },
+  toast: { y: 108, h: 40 },
 };
 
 // Bright countryside palette: clear blue sky, sunny meadow, red roofs, honey gold, rich soil.

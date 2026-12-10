@@ -22,7 +22,7 @@ export async function launchChrome(port = 9333) {
   const proc = spawn(exe, [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio',
-    '--allow-file-access-from-files', '--window-size=1280,800', 'about:blank',
+    '--allow-file-access-from-files', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800', 'about:blank',
   ], { stdio: 'ignore' });
   let targets = null;
   for (let i = 0; i < 50 && !targets; i++) {

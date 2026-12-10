@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { launchChrome, openPage } from './cdp.mjs';
+import { launchChrome, openPage, evaluate } from './cdp.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const shots = JSON.parse(readFileSync(join(root, 'shots.json'), 'utf8'));
@@ -25,8 +25,13 @@ try {
     let quality = 90;
     let bytes;
     for (;;) {
-      const r = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality, clip: { x: 0, y: 0, width: 1280, height: 800, scale: 1 } });
-      bytes = Buffer.from(r.data, 'base64');
+      // Stack the two game layers (3D world, 2D HUD) exactly as the page shows them. Headless
+      // screen capture drops the WebGL shadow pass, the canvases themselves keep it.
+      const data = await evaluate(cdp, `(function(){ const c = document.createElement('canvas'); c.width = 1280; c.height = 800;
+        const x = c.getContext('2d'); const w = document.getElementById('world');
+        if (w.style.display !== 'none') x.drawImage(w, 0, 0); x.drawImage(document.getElementById('game'), 0, 0);
+        return c.toDataURL('image/jpeg', ${quality / 100}); })()`);
+      bytes = Buffer.from(data.split(',')[1], 'base64');
       if (bytes.length <= MAX_BYTES || quality <= 40) break;
       quality -= 5;
     }

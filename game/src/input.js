@@ -27,7 +27,8 @@ function installInput(canvas, game) {
   });
   canvas.addEventListener('mousemove', function (e) {
     const pt = canvasPoint(canvas, e);
-    game.S.hoverTile = fieldTileAt(pt.x, pt.y);
+    const g = pointerGround(pt.x, pt.y);
+    game.S.hoverTile = game.S.screen === 'play' ? fieldTileAt(g.x, g.y) : null;
   });
   canvas.addEventListener('mouseleave', function () { game.S.hoverTile = null; });
 }
@@ -36,6 +37,12 @@ const MOVE_KEYS = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right'
 
 function moveKeyDir(key) {
   return MOVE_KEYS[key] || null;
+}
+
+// Where a canvas point lands on the farm floor: through the 3D camera, or 1:1 in the 2D view.
+function pointerGround(x, y) {
+  if (GL3D.ok && GL3D.inv) return screenToGround(x, y);
+  return { x: x, y: y };
 }
 
 function canvasPoint(canvas, e) {
@@ -129,19 +136,21 @@ function handleClick(game, x, y) {
   }
   if (pointIn(LAYOUT.marketButton, x, y)) { openMarket(S); return; }
   if (pointIn(LAYOUT.sleepButton, x, y)) { endDay(S, 'sleep'); return; }
-  const sb = LAYOUT.seedPanel;
-  if (pointIn(sb, x, y) && y > sb.y + 50) {
-    const list = seedChoices(S);
-    const selIdx = list.indexOf(selectedSeedId(S));
-    const start = Math.max(0, Math.min(selIdx - 1, list.length - 4));
-    const i = start + Math.floor((y - sb.y - 52) / 46);
-    if (i >= 0 && i < list.length) { S.seedIndex = i; S.tool = 2; playSound('click'); }
+  if (pointIn(LAYOUT.seedPanel, x, y)) {
+    const start = seedChipStart(S);
+    for (let k = 0; k < 4; k++) {
+      if (pointIn(seedChipBox(k), x, y) && start + k < seedChoices(S).length) { S.seedIndex = start + k; S.tool = 2; playSound('click'); }
+    }
     return;
   }
-  const tile = fieldTileAt(x, y);
+  // Clicks on other HUD cards do nothing on the farm behind them.
+  for (const k of ['dayPanel', 'coinPanel', 'eventPanel', 'keysPanel', 'harvestPanel']) if (pointIn(LAYOUT[k], x, y)) return;
+  // The field is flat ground in front of every building, so a click on it is always a plot.
+  const g = pointerGround(x, y);
+  const tile = fieldTileAt(g.x, g.y);
   if (tile) { walkThenUse(S, tile.col, tile.row); return; }
-  const it = interactableAt(S, x, y);
+  const it = GL3D.ok ? interactableAtScreen(S, x, y) : interactableAt(S, x, y);
   if (it) { walkThenInteract(S, it); return; }
   // Anywhere else on the farm: walk there.
-  if (!feetBlocked(x, y)) S.player.path = { x: x, y: y, dir: null };
+  if (!feetBlocked(g.x, g.y)) S.player.path = { x: g.x, y: g.y, dir: null };
 }

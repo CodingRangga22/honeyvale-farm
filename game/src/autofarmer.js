@@ -111,7 +111,8 @@ function makeDemoFarm() {
   botMorning(S, { waterLimit: 9, harvestLimit: 2, noSell: true, stock: 3 });
   S.clock = 9 * 60 + 40;
   S.tool = 1;
-  placePlayer(S, 3, 2);
+  placePlayer(S, 3, 3);
+  S.player.dir = 'down';
   S.player.face = 1;
   S.particles = [];
   S.toast = null;

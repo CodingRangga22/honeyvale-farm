@@ -7,11 +7,16 @@
 <style>
   html, body { margin: 0; height: 100%; background: #1b2a3a; overflow: hidden; }
   body { display: flex; align-items: center; justify-content: center; }
-  #game { display: block; background: #1b2a3a; outline: none; }
+  #stage { position: relative; }
+  #world { display: block; background: #8fd0f8; }
+  #game { position: absolute; left: 0; top: 0; display: block; outline: none; }
 </style>
 </head>
 <body>
+<div id="stage">
+<canvas id="world" width="1280" height="800" aria-hidden="true"></canvas>
 <canvas id="game" width="1280" height="800" tabindex="0" aria-label="Honeyvale Farm farming game"></canvas>
+</div>
 <script src="src/config.js"></script>
 <script src="src/rng.js"></script>
 <script src="src/crops.js"></script>
@@ -24,6 +29,10 @@
 <script src="src/draw-kit.js"></script>
 <script src="src/draw-sky.js"></script>
 <script src="src/draw-farmstead.js"></script>
+<script src="src/gl-core.js"></script>
+<script src="src/scene3d-world.js"></script>
+<script src="src/scene3d-actors.js"></script>
+<script src="src/render3d.js"></script>
 <script src="src/draw-world.js"></script>
 <script src="src/draw-crops.js"></script>
 <script src="src/draw-farmer.js"></script>

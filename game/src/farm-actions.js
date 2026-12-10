@@ -184,11 +184,11 @@ function burst(S, col, row, color, count) {
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
     const v = 60 + Math.random() * 120;
-    S.particles.push({ x: c.x, y: c.y + 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, life: 0.7, max: 0.7, color: color, size: 4 + Math.random() * 4 });
+    S.particles.push({ x: c.x, y: c.y + 10, gx: c.x, gz: c.y, ix: c.x, iy: c.y + 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, life: 0.7, max: 0.7, color: color, size: 4 + Math.random() * 4 });
   }
 }
 
 function floatText(S, col, row, text, color) {
   const c = tileCenter(col, row);
-  S.particles.push({ x: c.x, y: c.y - 30, vx: 0, vy: -50, life: 1.4, max: 1.4, color: color, text: text });
+  S.particles.push({ x: c.x, y: c.y - 30, gx: c.x, gz: c.y, ix: c.x, iy: c.y - 60, vx: 0, vy: -50, life: 1.4, max: 1.4, color: color, text: text });
 }
