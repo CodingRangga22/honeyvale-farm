@@ -1,7 +1,7 @@
 # Honeyvale Farm - bees pollinate crops for x2 harvest, 12 crops, 3D valley
 
-![rank](https://make.fun/badge/best-farming-game-20261210-0800/OWNER/REPO/rank.svg)
-![reward](https://make.fun/badge/best-farming-game-20261210-0800/OWNER/REPO/reward.svg)
+![rank](https://make.fun/badge/best-farming-game-20261210-0800/CodingRangga22/honeyvale-farm/rank.svg)
+![reward](https://make.fun/badge/best-farming-game-20261210-0800/CodingRangga22/honeyvale-farm/reward.svg)
 ![bounty](https://make.fun/badge/best-farming-game-20261210-0800.svg)
 
 An entry for the make.fun bounty [Make the best farming game](https://make.fun/bounty/best-farming-game-20261210-0800).
