@@ -69,6 +69,9 @@ function pumpkin3D(x, y, z, r, color, rot) {
   drawMesh('cyl6', M(x, y + r * 0.6, z, r * 0.12, r * 0.42, r * 0.12, 0, 0.3, 0.2), '#5a6a2a');
 }
 
+// Bright, saturated ripe colours: orange pumpkins, red chilies, yellow corn, golden wheat.
+const RIPE_COLOR = { pumpkin: '#ff7a12', chili: '#ff1e1e', corn: '#ffd21a', wheat: '#ffd04a', melon: '#ffe24a', radish: '#ff2f6a', beet: '#c8186a' };
+
 function drawCrop3D(plant, x, z, t, v) {
   const crop = CROP_BY_ID[plant.id];
   const st = growthStage(plant);
@@ -112,13 +115,14 @@ function drawCrop3D(plant, x, z, t, v) {
     return;
   }
   const ripe = st === 4;
-  const fruit = ripe ? mixColor(crop.fruit, v > 0.5 ? '#ffffff' : '#600000', Math.abs(v - 0.5) * 0.25) : '#9fd07a';
-  const glow = ripe ? 0.18 : 0;
+  // Ripe fruit is drawn big, bright and glossy so it reads at thumbnail size.
+  const fruit = ripe ? (RIPE_COLOR[crop.id] || crop.fruit) : '#9fd07a';
+  const glow = ripe ? 0.3 : 0;
   if (crop.shape === 'root') {
     // Leafy top 0.25 m with the root's shoulder showing above the soil.
     for (let i = 0; i < 7; i++) leaf3D(x, g + 4, z, (ripe ? 17 : 13) * k, rot + i * 0.9 + sway, -0.75, leaf);
     for (let i = 0; i < 3; i++) drawMesh('cyl6', M(x, g, z, 0.8, 14 * k, 0.8, rot + i * 2, 0.4 + sway, 0), leaf);
-    const rr = (ripe ? 7.5 : 4.5) * k;
+    const rr = (ripe ? 11 : 5) * k;
     const long = crop.id === 'radish' ? 1.25 : 1;
     drawMesh('sphere', M(x, g + rr * 0.2, z, rr, rr * long, rr), fruit, 1, glow);
   } else if (crop.shape === 'bush') {
@@ -133,11 +137,11 @@ function drawCrop3D(plant, x, z, t, v) {
       const a = rot + i / n * Math.PI * 2;
       const fx = x + Math.cos(a) * 12 * k, fz = z + Math.sin(a) * 11 * k + 3, fy = g + h * (0.5 + (i % 3) * 0.14);
       if (crop.id === 'chili' || crop.id === 'rosebean') {
-        const len = (ripe ? 10 : 6) * (crop.id === 'rosebean' ? 1.2 : 1);
-        drawMesh('cone', M(fx, fy, fz, ripe ? 2.4 : 1.6, -len, ripe ? 2.4 : 1.6, 0, 0.25 * Math.cos(a), 0.25 * Math.sin(a)), fruit, 1, glow);
+        const len = (ripe ? 16 : 7) * (crop.id === 'rosebean' ? 1.2 : 1);
+        drawMesh('cone', M(fx, fy, fz, ripe ? 3.8 : 1.8, -len, ripe ? 3.8 : 1.8, 0, 0.25 * Math.cos(a), 0.25 * Math.sin(a)), fruit, 1, glow);
         drawMesh('cyl6', M(fx, fy - 0.5, fz, 2, 2, 2), '#2f7a2a');
       } else {
-        const rr = (ripe ? (crop.id === 'glowberry' ? 3.2 : 4.6) : 2.6);
+        const rr = (ripe ? (crop.id === 'glowberry' ? 4.8 : 6.8) : 2.8);
         drawMesh('sphere', M(fx, fy - rr, fz, rr, rr * 1.15, rr), fruit, 1, glow);
         if (crop.id === 'glowberry') drawMesh('sphere', M(fx + 3, fy - rr - 2, fz + 1, rr * 0.9, rr, rr * 0.9), fruit, 1, glow);
       }
@@ -151,7 +155,8 @@ function drawCrop3D(plant, x, z, t, v) {
       for (let i = 0; i < 4; i++) leaf3D(sx, g + h * (0.25 + i * 0.16), sz + sway * h * (0.25 + i * 0.16) * 0.6, 30 * k, rot + i * 1.7 + o[0], 0.45 + sway, leaf, 0.12);
       const ey = g + h * 0.55, ez = sz + sway * h * 0.33;
       drawMesh('sphere', M(sx + 3, ey, ez + 2, 3.4, ripe ? 10 : 7, 3.4, 0, 0.3, -0.25), '#8ab84a');
-      if (ripe) drawMesh('ball', M(sx + 5, ey + 9, ez + 5, 2.4, 3.2, 2.4), fruit, 1, glow);
+      // A ripe ear opens its husk: a fat yellow cob shows.
+      if (ripe) drawMesh('sphere', M(sx + 6, ey + 2, ez + 7, 4.6, 13, 4.6, 0, 0.45, -0.3), fruit, 1, glow);
       for (let i = 0; i < 3; i++) drawMesh('cone', M(sx, g + h, sz + sway * h * 0.6, 0.8, 12, 0.8, i * 2.1, 0.5 + sway, 0), ripe ? '#e8c060' : '#b8c870');
     }
   } else if (crop.shape === 'stalk') {
@@ -161,17 +166,17 @@ function drawCrop3D(plant, x, z, t, v) {
       const a = rot + i * 0.7, rr = 3 + (i % 3) * 5;
       const sx = x + Math.cos(a) * rr, sz = z + Math.sin(a) * rr;
       const lean = sway + Math.sin(i) * 0.08;
-      drawMesh('cyl6', M(sx, g, sz, 0.7, h, 0.7, 0, lean, 0), ripe ? '#d8c070' : leaf);
-      drawMesh('sphere', M(sx, g + h * Math.cos(lean), sz + h * Math.sin(lean), 1.8, 6, 1.8, 0, lean, 0), ripe ? fruit : '#b8d070', 1, glow);
+      drawMesh('cyl6', M(sx, g, sz, 0.9, h, 0.9, 0, lean, 0), ripe ? '#f0c848' : leaf);
+      drawMesh('sphere', M(sx, g + h * Math.cos(lean), sz + h * Math.sin(lean), 2.8, 9, 2.8, 0, lean, 0), ripe ? fruit : '#b8d070', 1, glow);
     }
   } else if (crop.shape === 'vine') {
     // Sprawling vine leaves round the fruit: a ribbed pumpkin 0.4 m across or a melon.
     for (let i = 0; i < 6; i++) leaf3D(x, g + 3, z, 20 * k, rot + i * 1.05 + sway * 0.5, -0.12, leaf);
     if (crop.id === 'pumpkin') {
-      const r = (ripe ? 14 : 7) * k;
+      const r = (ripe ? 21 : 8) * k;
       pumpkin3D(x + 2, g + r * 0.6, z + 4, r, ripe ? fruit : '#7ab04a', rot);
     } else {
-      const r = (ripe ? 11 : 6) * k;
+      const r = (ripe ? 16 : 7) * k;
       drawMesh('sphere', M(x + 2, g + r * 0.75, z + 4, r * 1.1, r * 0.9, r, rot), fruit, 1, glow);
       for (let i = 0; i < 4; i++) drawMesh('box', M(x + 2, g + r * 0.75, z + 4, 0.6, r * 1.8, r * 2.02, rot + i * 0.8, 0, 0), mixColor(fruit, '#6a8a2a', 0.4));
     }
@@ -280,6 +285,8 @@ function drawFarmer3D(S) {
   const body = M(p.x, bob, p.y, 1, 1, 1, ry);
   const part = function (mesh, m, color, alpha) { drawMesh(mesh, m4mul(body, m), color, alpha); };
   drawShadow(p.x, p.y, 16, 11);
+  // A warm rim light makes her stand out from the crops behind her.
+  setRim3D(0.85);
   const walk = p.moving ? Math.sin(p.walkT) * 0.5 : 0;
   const breathe = 1 + Math.sin(S.time * 2.2) * 0.012;
   const trousers = '#3e3a48', shirt = '#f6f2ea', vest = '#6a7a3a', skin = '#f0c4a0';
@@ -344,4 +351,5 @@ function drawFarmer3D(S) {
   part('cyl', M(0, 109.5, 0, 14, 1.2, 14, 0, -0.08, 0), '#e8c878');
   part('cyl', M(0, 110, 0, 8.4, 7, 8.4, 0, -0.08, 0), '#e0bc68');
   part('cyl', M(0, 110.8, 0, 8.7, 2, 8.7, 0, -0.08, 0), '#b8402a');
+  setRim3D(0);
 }

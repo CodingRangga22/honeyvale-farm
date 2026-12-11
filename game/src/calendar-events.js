@@ -111,7 +111,7 @@ function beeSwarm(S) {
     if (p.plant && !p.plant.dead && !p.bee) growing.push(i);
   }
   const hits = shuffleWith(S.rng, growing).slice(0, 5);
-  for (const i of hits) S.plots[i].bee = true;
+  for (const i of hits) { S.plots[i].bee = true; noteBees(S.plots[i]); }
   S.beeJars += 3;
   logYear(S, 'pollinated', hits.length);
   S.log.notes.push('Wild bees pollinated ' + hits.length + ' crops, +3 jars');

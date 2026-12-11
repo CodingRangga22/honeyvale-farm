@@ -127,8 +127,8 @@ function makeDemoFarm() {
   const S = botPlayHold(DEMO_SEED, 21, 2);
   S.clock = 17 * 60 + 30;
   S.tool = 1;
-  // Juno on the farm road at the top of the field, watering can in hand.
-  S.player.x = 742; S.player.y = 302;
+  // Juno at the front of the field, in front of the ripe rows, watering can in hand.
+  S.player.x = 608; S.player.y = FIELD_Y + 5 * TILE - 8;
   S.player.dir = 'down';
   S.player.face = 1;
   S.particles = [];

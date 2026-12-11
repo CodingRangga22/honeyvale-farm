@@ -104,12 +104,22 @@ function actHarvest(S, plot, col, row) {
 }
 
 // Release a jar of bees on a growing crop: the bees pollinate it and the harvest doubles.
+// The last few plots the bees reached; only these show the x2 badge, so it stays readable.
+const BEE_RECENT = [];
+function noteBees(plot) {
+  const i = BEE_RECENT.indexOf(plot);
+  if (i >= 0) BEE_RECENT.splice(i, 1);
+  BEE_RECENT.push(plot);
+  if (BEE_RECENT.length > 3) BEE_RECENT.shift();
+}
+
 function actReleaseBees(S, plot, col, row) {
   if (!plot.plant || plot.plant.dead) { showToast(S, 'Bees need a growing crop to pollinate', PAL.bad); playSound('deny'); return false; }
   if (plot.bee) { showToast(S, 'Already pollinated', PAL.textDim); return false; }
   if (S.beeJars <= 0) { showToast(S, 'No bee jars: hives fill 1 each morning, or buy one', PAL.bad); playSound('deny'); return false; }
   S.beeJars--;
   plot.bee = true;
+  noteBees(plot);
   S.log.pollinated++;
   logYear(S, 'pollinated', 1);
   burst(S, col, row, PAL.bee, 12);

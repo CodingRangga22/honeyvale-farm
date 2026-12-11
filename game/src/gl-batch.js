@@ -9,8 +9,17 @@ in vec3 aCol;
 in float aWind;
 uniform mat4 uVP;
 uniform float uTime, uWindAmp;
+uniform vec3 uBend;
 out vec3 vW;
 out vec3 vC;
+// The land beyond the farm curves gently away, like a small planet, so a high farm camera
+// still sees the sky and the far hills above the buildings. uBend = (start z, k, length).
+float bendDrop(float z) {
+  float d = uBend.x - z;
+  if (d <= 0.0) return 0.0;
+  if (d < uBend.z) return uBend.y * d * d;
+  return uBend.y * uBend.z * (2.0 * d - uBend.z);
+}
 void main() {
   vec3 p = aPos;
   float ph = uTime * 2.2 + p.x * 0.021 + p.z * 0.033;
@@ -18,7 +27,7 @@ void main() {
   p.z += cos(ph * 0.7) * aWind * uWindAmp * 0.35;
   p.y -= aWind * uWindAmp * 0.12;
   vW = p; vC = aCol;
-  gl_Position = uVP * vec4(p, 1.0);
+  gl_Position = uVP * vec4(p.x, p.y - bendDrop(p.z), p.z, 1.0);
 }`;
 
 const FS_BATCH = `#version 300 es
@@ -70,7 +79,7 @@ function initBatch3D() {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   BATCH.prog = prog;
   BATCH.u = {};
-  for (const n of ['uVP', 'uTime', 'uWindAmp', 'uSun', 'uEye', 'uFog', 'uAmb', 'uSunCol', 'uFogNear', 'uFogFar', 'uUseShadow', 'uLVP', 'uShadow']) BATCH.u[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uVP', 'uTime', 'uWindAmp', 'uSun', 'uEye', 'uFog', 'uAmb', 'uSunCol', 'uFogNear', 'uFogFar', 'uUseShadow', 'uLVP', 'uShadow', 'uBend']) BATCH.u[n] = gl.getUniformLocation(prog, n);
 }
 
 // A builder collects triangles; upload() turns them into one interleaved buffer.
@@ -108,6 +117,7 @@ function drawBatch(key, build, time, windAmp) {
   gl.uniformMatrix4fv(u.uVP, false, GL3D.vp);
   gl.uniform1f(u.uTime, time);
   gl.uniform1f(u.uWindAmp, windAmp);
+  gl.uniform3fv(u.uBend, CAMERA.bend || [0, 0, 1]);
   gl.uniform3fv(u.uSun, SUN_DIR);
   gl.uniform3fv(u.uEye, CAMERA.eye);
   gl.uniform3fv(u.uFog, GL3D.fogColor);

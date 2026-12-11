@@ -44,7 +44,7 @@ function lightFor(S) {
     sky = heavy ? ['#2a3242', '#3e4a5e', '#5a6678'] : ['#4a5a72', '#6a7a90', '#8a98aa'];
     amb = amb.map(function (v) { return v * (heavy ? 0.66 : 0.8); });
     sun = sun.map(function (v) { return v * (heavy ? 0.22 : 0.4); });
-    if (lightningOn(S)) { amb = amb.map(function (v) { return v * 1.35; }); sky = ['#7a88b8', '#b8c4ec', '#dfe6ff']; }
+    if (lightningOn(S)) { amb = amb.map(function (v) { return v * 1.15; }); sky = ['#7a88b8', '#b8c4ec', '#dfe6ff']; }
   }
   return { sky: sky, amb: amb, sun: sun, dir: dir, night: night };
 }
@@ -80,7 +80,6 @@ function drawLightning3D(S) {
 
 function drawScene3D(S) {
   drawFarmstead3D(S);
-  drawLightning3D(S);
   drawField3D(S);
   drawCursor3D(S);
   drawCrops3D(S);
@@ -117,9 +116,12 @@ function drawOverlay3D(ctx, S) {
   // is left out.
   const head = project3D(S.player.x, 112, S.player.y);
   const tag = function (text, x, y, z, color) {
+    // Staged screenshots can leave the name tags out (S.hideTags).
+    if (S.hideTags) return;
     if (Math.hypot(x - S.player.x, z - S.player.y) < 128) return;
     const p = project3D(x, y, z);
-    if (!p || (head && Math.abs(p.x - head.x) < 90 && Math.abs(p.y - head.y) < 60)) return;
+    // Tags under the top HUD row or at the frame edge are left out too.
+    if (!p || p.y < 112 || p.x < 60 || p.x > SCREEN_W - 60 || (head && Math.abs(p.x - head.x) < 90 && Math.abs(p.y - head.y) < 60)) return;
     drawSign(ctx, text, p.x, p.y, color);
   };
   if (!signsHidden) {
@@ -140,15 +142,14 @@ function drawOverlay3D(ctx, S) {
     ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     drawMilkIcon(ctx, p.x, p.y, 8);
   }
-  // Ripe crops the bees pollinated carry a x2 tag: their harvest is doubled.
-  for (let r = 0; r < S.unlockedRows; r++) {
-    for (let c = 0; c < FIELD_COLS; c++) {
-      const pl = plotAt(S, c, r);
-      if (!pl.bee || !pl.plant || pl.plant.dead) continue;
-      // Ripe pollinated crops carry a big x2 badge; growing ones a smaller one that pulses.
-      const ripe = growthStage(pl.plant) >= 4;
-      if (!ripe) continue;
-      const top = pl.plant.id === 'corn' ? 150 : 62;
+  // The plots the bees just pollinated (at most 3) carry a x2 tag: their harvest is doubled.
+  for (const pl of BEE_RECENT) {
+    {
+      const i = S.plots.indexOf(pl);
+      if (i < 0 || !pl.bee || !pl.plant || pl.plant.dead) continue;
+      const c = i % FIELD_COLS, r = Math.floor(i / FIELD_COLS);
+      const st = growthStage(pl.plant);
+      const top = pl.plant.id === 'corn' ? 40 + st * 28 : 24 + st * 10;
       const p = project3D(FIELD_X + c * TILE + TILE / 2, top, FIELD_Y + r * TILE + TILE / 2);
       if (!p || p.x < 50 || p.x > SCREEN_W - 50 || p.y > 660 || (head && Math.abs(p.x - head.x) < 40 && Math.abs(p.y - head.y) < 50)) continue;
       const k = 0.84;
@@ -157,7 +158,7 @@ function drawOverlay3D(ctx, S) {
       drawText(ctx, 'x2', p.x, p.y + 1, Math.round(20 * k), '#3a1e08', 'center');
     }
   }
-  if (S.unlockedRows < FIELD_ROWS && S.screen !== 'title') {
+  if (S.unlockedRows < FIELD_ROWS && S.screen !== 'title' && !S.hideTags) {
     const p = project3D(FIELD_X + FIELD_COLS * TILE / 2, 14, FIELD_Y + S.unlockedRows * TILE + TILE / 2);
     if (p) {
       const w = 290;
@@ -216,10 +217,10 @@ function drawStorm3D(ctx, S) {
   if (!S.todayEvent || S.todayEvent.type !== 'storm' || S.screen === 'title' || snowingNow(S)) return;
   const t = S.time;
   ctx.save();
-  ctx.fillStyle = 'rgba(14, 20, 38, 0.1)';
+  ctx.fillStyle = 'rgba(14, 20, 38, 0.04)';
   ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
   // Two layers of rain: long faint streaks far off, heavier ones close.
-  for (const layer of [[260, 0.24, 1.5, 26, 700], [150, 0.45, 2.4, 44, 1100]]) {
+  for (const layer of [[220, 0.2, 1.5, 26, 700], [130, 0.4, 2.4, 44, 1100]]) {
     ctx.strokeStyle = 'rgba(214, 228, 255, ' + layer[1] + ')';
     ctx.lineWidth = layer[2];
     ctx.beginPath();
@@ -245,11 +246,14 @@ function drawStorm3D(ctx, S) {
   if (lightningOn(S)) {
     // The flash lights the sky most, fading toward the ground.
     const fl = ctx.createLinearGradient(0, 0, 0, SCREEN_H);
-    fl.addColorStop(0, 'rgba(235, 240, 255, 0.45)');
-    fl.addColorStop(0.5, 'rgba(235, 240, 255, 0.12)');
-    fl.addColorStop(1, 'rgba(235, 240, 255, 0.04)');
+    fl.addColorStop(0, 'rgba(235, 240, 255, 0.5)');
+    fl.addColorStop(0.35, 'rgba(235, 240, 255, 0.1)');
+    fl.addColorStop(1, 'rgba(235, 240, 255, 0)');
     ctx.fillStyle = fl;
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+    // A jagged, forked bolt strikes behind the barn.
+    const seed = S.day * 13 + Math.floor(S.time / 5);
+    drawLightningBolt(ctx, 960 + (seed % 5) * 24, -10, 190, seed);
   }
   ctx.restore();
 }
@@ -263,14 +267,14 @@ function drawLightningBolt(ctx, x, y, bottom, seed) {
     let px = x0, py = y0;
     const steps = Math.round(len / 26);
     for (let i = 0; i < steps; i++) {
-      px += (rnd() - 0.5) * 46 - (depth ? 10 : 0);
-      py += 18 + rnd() * 16;
+      px += (rnd() - 0.5) * 70 - (depth ? 14 : 0);
+      py += 16 + rnd() * 18;
       pts.push([px, py]);
-      if (depth < 2 && rnd() < 0.28) grow(px, py, len * 0.4, width * 0.5, depth + 1);
+      if (depth < 2 && rnd() < 0.34) grow(px, py, len * 0.45, width * 0.55, depth + 1);
     }
     paths.push([pts, width]);
   };
-  grow(x, y, bottom - y, 5, 0);
+  grow(x, y, bottom - y, 7, 0);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const pass of [[18, 'rgba(160, 190, 255, 0.28)'], [6, 'rgba(210, 225, 255, 0.6)'], [1, '#ffffff']]) {
     ctx.strokeStyle = pass[1];
@@ -284,22 +288,31 @@ function drawLightningBolt(ctx, x, y, bottom, seed) {
   }
 }
 
-// The farm camera stands back far enough to show the buildings at their real height; key C
-// switches to a close camera that follows Juno.
-const CAMERA_FARM = { eye: [640, 280, 1020], target: [640, 180, 25], fov: 1.0, shift: 0.4 };
+// All cameras look down on the field from a high 3/4 angle (45-50 degrees), so the tilled
+// plots fill the frame and read at thumbnail size. The land beyond the buildings curves away
+// (CAMERA.bend, see gl-core.js), so the sky, hills and mountains still show behind the farm.
+// Key C cycles: whole farm, a mid shot that follows Juno, and a close-up.
+const CAMERA_FARM = { eye: [640, 520, 1000], target: [640, 0, 450], fov: 0.72, shift: -0.05 };
+const FAR_BEND = [-260, 0.0009, 500];
 
 function aimCamera(S) {
   const p = S.player;
-  const tx = Math.max(420, Math.min(860, p.x)), tz = p.y;
+  CAMERA.bend = FAR_BEND;
   if (S.camZoom === 1 && S.screen !== 'title') {
-    CAMERA.target = [tx, 200, tz - 200];
-    CAMERA.eye = [tx - 90, 280, tz + 640];
-    CAMERA.fov = 0.85;
-    CAMERA.shift = 0.12;
+    // Mid: the whole field fills the frame; it drifts a little with Juno.
+    const dx = Math.max(-70, Math.min(70, (p.x - 640) * 0.35)), dz = Math.max(-40, Math.min(40, (p.y - 476) * 0.3));
+    CAMERA.target = [640 + dx, 0, 476 + dz];
+    CAMERA.eye = [640 + dx, 450, 925 + dz];
+    CAMERA.fov = 0.65;
+    CAMERA.shift = 0;
   } else if (S.camZoom && S.screen !== 'title') {
-    CAMERA.target = [tx, 60, tz - 40];
-    CAMERA.eye = [tx - 120, 190, tz + 360];
-    CAMERA.fov = 0.72;
+    // Close: a few plots round Juno.
+    // It leads a little in the direction she faces (staged shots may set S.camLead).
+    const lead = S.camLead !== undefined ? S.camLead : (p.dir === 'right' ? 50 : p.dir === 'left' ? -50 : 0);
+    const tx = Math.max(420, Math.min(860, p.x + lead)), tz = Math.max(360, Math.min(600, p.y + (S.camLeadZ || 0)));
+    CAMERA.target = [tx, 30, tz - 20];
+    CAMERA.eye = [tx - 50, 330, tz + 390];
+    CAMERA.fov = 0.62;
     CAMERA.shift = 0;
   } else {
     CAMERA.eye = CAMERA_FARM.eye.slice();

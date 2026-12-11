@@ -17,7 +17,8 @@ and wild bee swarms pollinate 5 crops at once.
 
 - Real 3D drawn with a small WebGL2 engine written for this game (no library, no textures,
   every model built in code): a soft PCF sun shadow map, haze that turns the distance blue, a
-  lens-shift camera that keeps buildings upright, and a bloom, colour grade and vignette pass.
+  high 3/4 camera over the field while the land past the farm curves gently away (so the far
+  hills stay in view), a warm rim light on the farmer, and a bloom, colour grade and vignette pass.
   If WebGL2 is missing, the game falls back to its own 2D canvas renderer.
 - Real-world scale, 1 m = 64 units and one plot = 1 x 1 m: the farmer is 1.75 m tall, the
   cottage has 3 m walls, a 6 m ridge and a 2.1 m door, the barn an 8 m ridge, the windmill an
@@ -27,7 +28,7 @@ and wild bee swarms pollinate 5 crops at once.
   water that mirrors the sky, butterflies, birds, falling leaves, grazing cows, pecking hens,
   chimney smoke and a washing line in the wind.
 - Bees fly in small swarms from Langstroth hives to flowering crops, leaving glowing pollen
-  trails; opening a bee jar lets a swarm out; ripe pollinated crops carry an x2 badge.
+  trails; opening a bee jar lets a swarm out; the last 3 plots the bees reached carry an x2 badge.
 - 12 crops across 4 seasons of 7 days, each with its own grow time, price, yield and seasons.
   A crop out of season will not plant. Crops grow in 5 stages that differ in shape and colour.
 - 5 tools: hoe, watering can, seed bag, harvest sickle and the bee jar.

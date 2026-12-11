@@ -24,7 +24,7 @@ function drawTerrain3D(S) {
   const winter = winterNow(S);
   drawMesh('box', M(640, -10, -1600, 16000, 10, 9000), season.ground);
   // Far scenery and the sky cast no shadow on the farm, so the shadow pass skips them.
-  if (GL3D.pass === 'color') { drawBackdrop3D(S); drawSkyObjects3D(S); }
+  if (GL3D.pass === 'color') { drawBackdrop3D(S); setBend3D(false); drawSkyObjects3D(S); setBend3D(true); }
   // Farm road in front of the buildings, with a stone step up to the cottage door.
   const dirt = winter ? '#d8d0cc' : '#d2a066';
   drawMesh('box', M(620, 0, 292, 960, 1.2, 38), dirt);
@@ -383,7 +383,7 @@ function drawHens3D(S) {
 }
 
 // Langstroth hives on stands: stacked painted boxes, a lid, and an entrance slot with bees.
-const HIVE_SPOTS = [[318, 652], [356, 652], [394, 652], [432, 652]];
+const HIVE_SPOTS = [[350, 420], [350, 470], [350, 520], [350, 570]];
 
 function hiveSpot(i) { return HIVE_SPOTS[i % HIVE_SPOTS.length]; }
 

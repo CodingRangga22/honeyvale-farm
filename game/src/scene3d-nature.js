@@ -17,7 +17,7 @@ function onLawn(x, z) {
   if (inR(850, 324, 1030, 440)) return false;
   if (inR(866, 444, 1100, 650)) return false;
   if (inR(1070, -900, 1210, 1400)) return false;
-  if (inR(296, 620, 430, 690)) return false;
+  if (inR(322, 398, 378, 594)) return false;
   if (inR(560, -330, 720, -170)) return false;
   const px = (x - (POND.x + POND.w / 2)) / (POND.w / 2 + 16), pz = (z - (POND.y + POND.h / 2)) / (POND.h / 2 + 16);
   if (px * px + pz * pz < 1) return false;

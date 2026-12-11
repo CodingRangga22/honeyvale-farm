@@ -30,8 +30,9 @@ function drawTitleOverlay(ctx, S) {
   drawText(ctx, 'Bees double your harvest - storms, market surges, 12 crops', 640, 231, 22, PAL.text, 'center');
   ctx.save();
   ctx.globalAlpha = 0.75 + pulse * 0.25;
-  drawPanel(ctx, { x: 490, y: 270, w: 300, h: 40 }, { fill: '#8a4a1a', edge: PAL.gold, lineWidth: 4 });
-  drawText(ctx, 'ENTER or CLICK to start', 640, 290, 20, PAL.gold, 'center');
+  // Bottom centre, just above the HUD, so it never covers the farm.
+  drawPanel(ctx, { x: 490, y: 624, w: 300, h: 42 }, { fill: '#8a4a1a', edge: PAL.gold, lineWidth: 4 });
+  drawText(ctx, 'ENTER or CLICK to start', 640, 645, 21, PAL.gold, 'center');
   ctx.restore();
 }
 

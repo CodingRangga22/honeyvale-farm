@@ -131,15 +131,24 @@ function meshPrism() {
 const VS_LIT = `#version 300 es
 in vec3 aPos;
 uniform mat4 uVP, uM;
+uniform vec3 uBend;
 out vec3 vW;
-void main() { vec4 w = uM * vec4(aPos, 1.0); vW = w.xyz; gl_Position = uVP * w; }`;
+// The land beyond the farm curves gently away, like a small planet, so a high farm camera
+// still sees the sky and the far hills above the buildings. uBend = (start z, k, length).
+float bendDrop(float z) {
+  float d = uBend.x - z;
+  if (d <= 0.0) return 0.0;
+  if (d < uBend.z) return uBend.y * d * d;
+  return uBend.y * uBend.z * (2.0 * d - uBend.z);
+}
+void main() { vec4 w = uM * vec4(aPos, 1.0); vW = w.xyz; w.y -= bendDrop(w.z); gl_Position = uVP * w; }`;
 
 const FS_LIT = `#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 in vec3 vW;
 uniform vec3 uColor, uSun, uEye, uFog, uAmb, uSunCol;
-uniform float uAlpha, uFogNear, uFogFar, uGlow, uUseShadow;
+uniform float uAlpha, uFogNear, uFogFar, uGlow, uUseShadow, uRim;
 uniform mat4 uLVP;
 uniform sampler2DShadow uShadow;
 out vec4 o;
@@ -161,6 +170,8 @@ void main() {
   float hemi = n.y * 0.5 + 0.5;
   vec3 c = uColor * ((0.34 + 0.2 * hemi) * uAmb + 0.72 * d * uSunCol);
   c = mix(c, uColor, uGlow);
+  float rim = 1.0 - abs(dot(n, normalize(uEye - vW)));
+  c += vec3(1.0, 0.86, 0.55) * pow(rim, 1.6) * uRim;
   float f = clamp((length(vW - uEye) - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
   c = mix(c, uFog, f * 0.85 * (1.0 - step(0.95, uGlow)));
   o = vec4(c, uAlpha);
@@ -231,7 +242,7 @@ function initGL3D(canvas) {
     GL3D.glows = [];
     GL3D.sky = glCompile(gl, VS_SKY, FS_SKY);
     GL3D.u = {};
-    for (const n of ['uVP', 'uM', 'uColor', 'uSun', 'uEye', 'uFog', 'uAlpha', 'uFogNear', 'uFogFar', 'uGlow', 'uUseShadow', 'uLVP', 'uShadow', 'uAmb', 'uSunCol']) GL3D.u[n] = gl.getUniformLocation(GL3D.prog, n);
+    for (const n of ['uVP', 'uM', 'uColor', 'uSun', 'uEye', 'uFog', 'uAlpha', 'uFogNear', 'uFogFar', 'uGlow', 'uUseShadow', 'uLVP', 'uShadow', 'uAmb', 'uSunCol', 'uBend', 'uRim']) GL3D.u[n] = gl.getUniformLocation(GL3D.prog, n);
     // Sun shadow map: a depth texture rendered from the sun, sampled with hardware PCF.
     GL3D.depth = glCompile(gl, VS_DEPTH, FS_DEPTH);
     GL3D.du = { vp: gl.getUniformLocation(GL3D.depth, 'uVP'), m: gl.getUniformLocation(GL3D.depth, 'uM') };
@@ -350,6 +361,7 @@ function beginFrame3D(skyTop, skyMid, skyLow, fog) {
     gl.uniform1i(GL3D.u.uShadow, 0);
   }
   gl.uniform3fv(GL3D.u.uEye, CAMERA.eye);
+  setBend3D(true);
   // Haze: distance fades toward the horizon colour, so hills and mountains turn blue and soft.
   GL3D.fogColor = hexColor(fog);
   GL3D.fogNear = 1500;
@@ -360,6 +372,7 @@ function beginFrame3D(skyTop, skyMid, skyLow, fog) {
   gl.uniform1f(GL3D.u.uFogFar, GL3D.fogFar);
   gl.uniform1f(GL3D.u.uAlpha, 1);
   gl.uniform1f(GL3D.u.uGlow, 0);
+  gl.uniform1f(GL3D.u.uRim, 0);
 }
 
 // Draw one mesh with a model matrix and a "#rrggbb" colour; alpha and glow are optional.
@@ -377,13 +390,18 @@ function drawMesh(name, m, color, alpha, glow) {
   gl.uniformMatrix4fv(GL3D.u.uM, false, m);
   gl.uniform3fv(GL3D.u.uColor, hexColor(color));
   // Bright lamps, windows and bulbs are remembered for the bloom pass drawn over the frame.
-  if (glow !== undefined && glow >= 0.9 && !GL3D.noBloom && GL3D.glows.length < 200) GL3D.glows.push({ x: m[12], y: m[13], z: m[14], r: Math.hypot(m[0], m[1], m[2]), color: color });
+  if (glow !== undefined && glow >= 0.9 && !GL3D.noBloom && GL3D.glows.length < 200) GL3D.glows.push({ x: m[12], y: m[13] + (GL3D.noBend ? bendDropRaw(m[14]) : 0), z: m[14], r: Math.hypot(m[0], m[1], m[2]), color: color });
   if (alpha !== undefined) gl.uniform1f(GL3D.u.uAlpha, alpha);
   if (glow !== undefined) gl.uniform1f(GL3D.u.uGlow, glow);
   gl.bindVertexArray(mesh.vao);
   gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
   if (alpha !== undefined) gl.uniform1f(GL3D.u.uAlpha, 1);
   if (glow !== undefined) gl.uniform1f(GL3D.u.uGlow, 0);
+}
+
+// A warm rim light on facets seen edge-on (used on the farmer so she stands out).
+function setRim3D(k) {
+  if (GL3D.pass === 'color') GL3D.gl.uniform1f(GL3D.u.uRim, k);
 }
 
 // A soft contact shadow: a flat dark disc just above the ground.
@@ -396,8 +414,28 @@ function drawShadow(x, z, rx, rz) {
 }
 
 // World point to canvas pixels (1280x800 space); null when behind the camera.
+// The same far-land curve as the vertex shaders, so labels and picking line up with it.
+function bendDrop3D(z) { return GL3D.noBend ? 0 : bendDropRaw(z); }
+
+function bendDropRaw(z) {
+  const b = CAMERA.bend;
+  if (!b) return 0;
+  const d = b[0] - z;
+  if (d <= 0) return 0;
+  if (d < b[2]) return b[1] * d * d;
+  return b[1] * b[2] * (2 * d - b[2]);
+}
+
+// Sky objects (sun, moon, clouds, birds) are not part of the land, so they skip the curve.
+function setBend3D(on) {
+  GL3D.noBend = !on;
+  const b = on && CAMERA.bend ? CAMERA.bend : [0, 0, 1];
+  GL3D.gl.uniform3fv(GL3D.u.uBend, b);
+}
+
 function project3D(x, y, z) {
   const m = GL3D.vp;
+  y -= bendDrop3D(z);
   const cx = m[0] * x + m[4] * y + m[8] * z + m[12];
   const cy = m[1] * x + m[5] * y + m[9] * z + m[13];
   const cw = m[3] * x + m[7] * y + m[11] * z + m[15];

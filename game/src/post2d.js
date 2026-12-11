@@ -40,7 +40,7 @@ function drawGrade(ctx, S) {
   ctx.save();
   if (WORLD_MOOD.storm) {
     ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = 'rgba(150, 166, 200, 0.42)';
+    ctx.fillStyle = 'rgba(150, 166, 200, 0.2)';
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
   } else if (m >= 990 && m < 1170) {
     // Golden hour: warm light washes the valley.
