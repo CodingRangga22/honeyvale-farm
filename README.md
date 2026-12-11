@@ -22,7 +22,7 @@ and wild bee swarms pollinate 5 crops at once.
 - Real-world scale, 1 m = 64 units and one plot = 1 x 1 m: the farmer is 1.75 m tall, the
   cottage has 3 m walls, a 6 m ridge and a 2.1 m door, the barn an 8 m ridge, the windmill an
   11 m tower, cows stand 1.4 m at the shoulder, sweet corn grows 2 m tall.
-- About 15,000 grass blades in one GPU batch that sway in the wind (hard in a storm), plus
+- Thousands of grass blades in one GPU batch that sway in the wind (hard in a storm), plus
   clover, wildflowers, pebbles, fallen leaves, worn footpaths, reeds round the pond, lily pads,
   water that mirrors the sky, butterflies, birds, falling leaves, grazing cows, pecking hens,
   chimney smoke and a washing line in the wind.
