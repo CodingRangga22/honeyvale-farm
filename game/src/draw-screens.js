@@ -30,8 +30,8 @@ function drawTitleOverlay(ctx, S) {
   drawText(ctx, 'Bees double your harvest - storms, market surges, 12 crops', 640, 231, 22, PAL.text, 'center');
   ctx.save();
   ctx.globalAlpha = 0.75 + pulse * 0.25;
-  drawPanel(ctx, { x: 490, y: 628, w: 300, h: 40 }, { fill: '#8a4a1a', edge: PAL.gold, lineWidth: 4 });
-  drawText(ctx, 'ENTER or CLICK to start', 640, 648, 20, PAL.gold, 'center');
+  drawPanel(ctx, { x: 490, y: 270, w: 300, h: 40 }, { fill: '#8a4a1a', edge: PAL.gold, lineWidth: 4 });
+  drawText(ctx, 'ENTER or CLICK to start', 640, 290, 20, PAL.gold, 'center');
   ctx.restore();
 }
 
@@ -217,21 +217,25 @@ function drawSeasonRecap(ctx, S) {
   drawCoinIcon(ctx, b.x + 60, b.y + 152, 26);
   drawText(ctx, String(sm.coins), b.x + 100, b.y + 152, 64, PAL.coin);
   drawText(ctx, 'COINS', b.x + 104 + textWidth(ctx, String(sm.coins), 64), b.y + 164, 22, PAL.textDim);
+  // The money adds up on screen: started with + earnings - spent = coins now.
+  const profit = L.earned - L.spent;
   const rows = [
+    ['STARTED THE SEASON WITH', String(L.startCoins), PAL.text],
     ['SEASON EARNINGS', '+' + L.earned, PAL.good],
-    ['CROPS HARVESTED', String(L.harvested), PAL.text],
-    ['HARVESTS DOUBLED BY BEES', String(L.beeHarvests), PAL.bee],
-    ['EXTRA CROPS FROM BEES (x2)', '+' + Math.round(L.beeBonus), PAL.bee],
+    ['SPENT ON SEEDS AND FARM', '-' + L.spent, PAL.textDim],
+    ['SEASON PROFIT', (profit >= 0 ? '+' : '') + profit, PAL.good],
+    ['HARVESTS DOUBLED BY BEES', String(L.beeHarvests) + '  (+' + Math.round(L.beeBonus) + ' crops)', PAL.bee],
   ];
   for (let i = 0; i < rows.length; i++) {
-    const y = b.y + 214 + i * 42;
-    drawText(ctx, rows[i][0], b.x + 36, y, 21, PAL.textDim);
-    drawText(ctx, rows[i][1], b.x + b.w - 36, y, 32, rows[i][2], 'right');
+    const y = b.y + 204 + i * 34;
+    if (i === 3) { ctx.fillStyle = PAL.panelEdgeDim; ctx.fillRect(b.x + 36, y - 19, b.w - 72, 2); }
+    drawText(ctx, rows[i][0], b.x + 36, y, 19, i === 3 ? PAL.text : PAL.textDim);
+    drawText(ctx, rows[i][1], b.x + b.w - 36, y, i === 3 ? 30 : 26, rows[i][2], 'right');
   }
   // Best crop of the season.
   let best = null;
   for (const id in L.crops) if (!best || L.crops[id] > L.crops[best]) best = id;
-  const by = b.y + 376;
+  const by = b.y + 368;
   drawPanel(ctx, { x: b.x + 24, y: by, w: b.w - 48, h: 76 }, { edge: PAL.gold, lineWidth: 3 });
   drawText(ctx, 'BEST CROP', b.x + 44, by + 38, 22, PAL.gold);
   if (best) {

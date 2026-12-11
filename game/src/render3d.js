@@ -25,7 +25,7 @@ function isStormy(S) {
 
 // A storm throws a lightning flash every few seconds.
 function lightningOn(S) {
-  return S.todayEvent && S.todayEvent.type === 'storm' && (S.time % 5) < 0.16;
+  return S.todayEvent && S.todayEvent.type === 'storm' && (S.time % 5) < 0.16 && !snowingNow(S);
 }
 
 function lightFor(S) {
@@ -44,15 +44,43 @@ function lightFor(S) {
     sky = heavy ? ['#2a3242', '#3e4a5e', '#5a6678'] : ['#4a5a72', '#6a7a90', '#8a98aa'];
     amb = amb.map(function (v) { return v * (heavy ? 0.66 : 0.8); });
     sun = sun.map(function (v) { return v * (heavy ? 0.22 : 0.4); });
-    if (lightningOn(S)) { amb = [1.5, 1.55, 1.75]; sky = ['#9aa8d0', '#c8d0f0', '#e8ecff']; }
+    if (lightningOn(S)) { amb = amb.map(function (v) { return v * 1.35; }); sky = ['#7a88b8', '#b8c4ec', '#dfe6ff']; }
   }
   return { sky: sky, amb: amb, sun: sun, dir: dir, night: night };
 }
 
-const WORLD_MOOD = { night: 0, storm: false };
+const WORLD_MOOD = { night: 0, storm: false, skyLow: '#c8e0f0' };
+
+// A branching bolt drawn in the 3D sky far behind the farm, so hills and roofs stand in front.
+function drawLightning3D(S) {
+  if (!lightningOn(S)) return;
+  const rnd = seededRandom(Math.floor(S.time / 5) * 7919 + 17);
+  const seg = function (a, b, w) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const ang = Math.atan2(-dx, dy), len = Math.hypot(dx, dy);
+    drawMesh('box', M(a[0], a[1], a[2], w, len, w, 0, 0, ang), '#ffffff', 1, 1);
+    drawMesh('box', M(a[0], a[1], a[2] + 2, w * 4, len, 2, 0, 0, ang), '#a8c4ff', 0.35, 1);
+  };
+  const grow = function (x, y, len, w, depth) {
+    let p = [x, y, -170];
+    const steps = Math.round(len / 90);
+    for (let i = 0; i < steps; i++) {
+      const q = [p[0] + (rnd() - 0.5) * 110 - depth * 30, p[1] - 60 - rnd() * 60, -170];
+      seg(p, q, w);
+      if (depth < 2 && rnd() < 0.3) grow(q[0], q[1], len * 0.35, w * 0.6, depth + 1);
+      p = q;
+      if (p[1] < 0) break;
+    }
+  };
+  GL3D.noBloom = true;
+  // It strikes just behind the farm, between the cottage and the barn.
+  grow(610, 1500, 1500, 11, 0);
+  GL3D.noBloom = false;
+}
 
 function drawScene3D(S) {
   drawFarmstead3D(S);
+  drawLightning3D(S);
   drawField3D(S);
   drawCursor3D(S);
   drawCrops3D(S);
@@ -61,13 +89,17 @@ function drawScene3D(S) {
 }
 
 // The scene is drawn twice: once from the sun into the shadow map, once from the camera.
-function renderWorld3D(S) {
+function renderWorld3D(S0) {
+  // While the night's summary is up, the world still shows that evening, not the next morning.
+  let S = S0;
+  if (S0.screen === 'summary' && S0.summary) { S = Object.create(S0); S.day = S0.summary.day; S.clock = 20 * 60; }
   const L = lightFor(S);
   const sky = L.sky;
   setLight(L.amb, L.sun, L.dir);
   aimCamera(S);
   WORLD_MOOD.night = L.night;
   WORLD_MOOD.storm = isStormy(S);
+  WORLD_MOOD.skyLow = sky[2];
   beginShadowPass();
   drawScene3D(S);
   beginFrame3D(sky[0], sky[1], sky[2], sky[2]);
@@ -81,19 +113,28 @@ function sign3D(ctx, text, x, y, z, color) {
 
 function drawOverlay3D(ctx, S) {
   signsHidden = S.screen === 'title';
+  // Name tags never sit on the farmer: a tag within 2 m of her, or near her head on screen,
+  // is left out.
+  const head = project3D(S.player.x, 112, S.player.y);
+  const tag = function (text, x, y, z, color) {
+    if (Math.hypot(x - S.player.x, z - S.player.y) < 128) return;
+    const p = project3D(x, y, z);
+    if (!p || (head && Math.abs(p.x - head.x) < 90 && Math.abs(p.y - head.y) < 60)) return;
+    drawSign(ctx, text, p.x, p.y, color);
+  };
   if (!signsHidden) {
-    sign3D(ctx, 'HOME', HOUSE.x + HOUSE.w / 2, 170, 240, PAL.text);
-    sign3D(ctx, 'COOP', COOP.x + COOP.w / 2, 118, 240, PAL.text);
-    sign3D(ctx, 'BARN', BARN.door.x, 196, 260, PAL.text);
+    tag('HOME', HOUSE.door.x, 200, 282, PAL.text);
+    tag('COOP', COOP.x + COOP.w / 2, 150, 280, PAL.text);
+    tag('BARN', BARN.door.x, 268, 280, PAL.text);
   }
   const v = binValue(S);
-  sign3D(ctx, v > 0 ? 'SHIP ' + v : 'SHIP BIN', SHIP_BIN.x + SHIP_BIN.w / 2, 64, SHIP_BIN.y + 30, PAL.gold);
-  sign3D(ctx, 'MARKET', CART.x + CART.w / 2, 112, CART.y + 40, PAL.gold);
+  tag(v > 0 ? 'SHIP ' + v : 'SHIP BIN', SHIP_BIN.x + SHIP_BIN.w / 2, 88, SHIP_BIN.y + 30, PAL.gold);
+  tag('MARKET', CART.x + CART.w / 2 + 6, 176, CART.y + 40, PAL.gold);
   if (S.cows === 0) sign3D(ctx, 'PASTURE', PASTURE.x + PASTURE.w / 2, 10, PASTURE.y + PASTURE.h / 2, PAL.textDim);
   for (let i = 0; i < S.cows; i++) {
     if (S.cowMilked[i]) continue;
     const c = cowSpot(i, S.time);
-    const p = project3D(c.x, 80, c.y);
+    const p = project3D(c.x + COW_DX, 120, c.y);
     if (!p) continue;
     ctx.fillStyle = '#fff6e0'; ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -103,11 +144,17 @@ function drawOverlay3D(ctx, S) {
   for (let r = 0; r < S.unlockedRows; r++) {
     for (let c = 0; c < FIELD_COLS; c++) {
       const pl = plotAt(S, c, r);
-      if (!pl.bee || !pl.plant || pl.plant.dead || growthStage(pl.plant) < 4) continue;
-      const p = project3D(FIELD_X + c * TILE + TILE / 2, 64, FIELD_Y + r * TILE + TILE / 2);
-      if (!p) continue;
-      drawPanel(ctx, { x: p.x - 26, y: p.y - 14, w: 52, h: 28 }, { fill: PAL.honey, edge: PAL.ink, lineWidth: 2.5, radius: 8, flat: true });
-      drawText(ctx, 'x2', p.x, p.y + 1, 20, '#3a1e08', 'center');
+      if (!pl.bee || !pl.plant || pl.plant.dead) continue;
+      // Ripe pollinated crops carry a big x2 badge; growing ones a smaller one that pulses.
+      const ripe = growthStage(pl.plant) >= 4;
+      if (!ripe) continue;
+      const top = pl.plant.id === 'corn' ? 150 : 62;
+      const p = project3D(FIELD_X + c * TILE + TILE / 2, top, FIELD_Y + r * TILE + TILE / 2);
+      if (!p || p.x < 50 || p.x > SCREEN_W - 50 || p.y > 660 || (head && Math.abs(p.x - head.x) < 40 && Math.abs(p.y - head.y) < 50)) continue;
+      const k = 0.84;
+      const w = 52 * k, h = 28 * k;
+      drawPanel(ctx, { x: p.x - w / 2, y: p.y - h / 2, w: w, h: h }, { fill: PAL.honey, edge: PAL.ink, lineWidth: 2.5, radius: 8, flat: true });
+      drawText(ctx, 'x2', p.x, p.y + 1, Math.round(20 * k), '#3a1e08', 'center');
     }
   }
   if (S.unlockedRows < FIELD_ROWS && S.screen !== 'title') {
@@ -120,7 +167,7 @@ function drawOverlay3D(ctx, S) {
   }
   for (const pt of S.particles) {
     if (pt.gx === undefined) continue;
-    const base = project3D(pt.gx, pt.text ? 90 : 18, pt.gz);
+    const base = project3D(pt.gx, pt.text ? 76 : 18, pt.gz);
     if (!base) continue;
     const x = base.x + (pt.x - pt.ix), y = base.y + (pt.y - pt.iy);
     ctx.globalAlpha = Math.max(0, Math.min(1, pt.life / pt.max * 1.6));
@@ -137,7 +184,7 @@ function drawOverlay3D(ctx, S) {
   if (S.screen === 'play') {
     const it = nearestInteractable(S, 64);
     if (it) {
-      const p = project3D(S.player.x, 190, S.player.y);
+      const p = project3D(S.player.x, 150, S.player.y);
       if (p) {
         const w = textWidth(ctx, it.label, 16) + 92;
         drawPanel(ctx, { x: p.x - w / 2, y: p.y - 18, w: w, h: 36 }, { edge: PAL.gold, lineWidth: 3 });
@@ -152,8 +199,8 @@ function drawOverlay3D(ctx, S) {
 function interactableAtScreen(S, sx, sy) {
   let best = null, bestD = 70;
   for (const it of interactables(S)) {
-    const h = it.kind === 'cow' ? 34 : it.kind === 'house' ? 70 : it.kind === 'cart' ? 50 : 24;
-    const gx = it.box.x + it.box.w / 2, gz = it.box.y + it.box.h / 2;
+    const h = it.kind === 'cow' ? 70 : it.kind === 'house' ? 90 : it.kind === 'cart' ? 70 : 30;
+    const gx = it.box.x + it.box.w / 2 + (it.kind === 'cow' ? COW_DX : 0), gz = it.box.y + it.box.h / 2;
     const p = project3D(gx, h, gz);
     if (!p) continue;
     const d = Math.hypot(p.x - sx, p.y - sy);
@@ -162,49 +209,102 @@ function interactableAtScreen(S, sx, sy) {
   return best;
 }
 
-// Storm over the 3D farm: a dark veil, sheets of slanted rain and lightning bolts that light
-// the whole valley for a moment.
+// Storm over the 3D farm: a dark veil, sheets of slanted rain, splashes on the soil and,
+// every few seconds, a branching lightning bolt with a flash that lights the whole valley.
 function drawStorm3D(ctx, S) {
-  if (!S.todayEvent || S.todayEvent.type !== 'storm' || S.screen === 'title') return;
+  // On the last night of Fall the storm turns to the first snow.
+  if (!S.todayEvent || S.todayEvent.type !== 'storm' || S.screen === 'title' || snowingNow(S)) return;
   const t = S.time;
   ctx.save();
-  ctx.fillStyle = 'rgba(16, 24, 44, 0.16)';
+  ctx.fillStyle = 'rgba(14, 20, 38, 0.1)';
   ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-  ctx.strokeStyle = 'rgba(210, 228, 255, 0.5)'; ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let i = 0; i < 240; i++) {
-    const x = (i * 97 + t * 420) % (SCREEN_W + 200) - 100;
-    const y = (i * 53 + t * 900) % SCREEN_H;
-    ctx.moveTo(x, y); ctx.lineTo(x - 18, y + 34);
-  }
-  ctx.stroke();
-  if (lightningOn(S)) {
-    ctx.fillStyle = 'rgba(235, 240, 255, 0.22)';
-    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-    // A jagged bolt from the clouds down behind the barn.
-    let x = 1010, y = 96;
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.shadowColor = '#b8d0ff'; ctx.shadowBlur = 18;
-    ctx.beginPath(); ctx.moveTo(x, y);
-    const steps = [[-26, 34], [18, 30], [-30, 36], [14, 28], [-22, 40], [10, 26]];
-    for (const st of steps) { x += st[0]; y += st[1]; ctx.lineTo(x, y); }
+  // Two layers of rain: long faint streaks far off, heavier ones close.
+  for (const layer of [[260, 0.24, 1.5, 26, 700], [150, 0.45, 2.4, 44, 1100]]) {
+    ctx.strokeStyle = 'rgba(214, 228, 255, ' + layer[1] + ')';
+    ctx.lineWidth = layer[2];
+    ctx.beginPath();
+    for (let i = 0; i < layer[0]; i++) {
+      const x = (i * 97 + t * 380) % (SCREEN_W + 240) - 120;
+      const y = (i * 53 + t * layer[4]) % (SCREEN_H + 60) - 30;
+      ctx.moveTo(x, y); ctx.lineTo(x - layer[3] * 0.45, y + layer[3]);
+    }
     ctx.stroke();
+  }
+  // Splashes on the field and the road.
+  ctx.strokeStyle = 'rgba(220, 235, 255, 0.7)'; ctx.lineWidth = 1.5;
+  for (let i = 0; i < 46; i++) {
+    const ph = (t * 3 + i * 0.37) % 1;
+    const gx = FIELD_X - 60 + ((i * 131) % (FIELD_COLS * TILE + 120)), gz = FIELD_Y - 40 + ((i * 89) % (FIELD_ROWS * TILE + 60));
+    const p = project3D(gx, 13, gz);
+    if (!p) continue;
+    const r = 2 + ph * 7;
+    ctx.globalAlpha = 1 - ph;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  if (lightningOn(S)) {
+    // The flash lights the sky most, fading toward the ground.
+    const fl = ctx.createLinearGradient(0, 0, 0, SCREEN_H);
+    fl.addColorStop(0, 'rgba(235, 240, 255, 0.45)');
+    fl.addColorStop(0.5, 'rgba(235, 240, 255, 0.12)');
+    fl.addColorStop(1, 'rgba(235, 240, 255, 0.04)');
+    ctx.fillStyle = fl;
+    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
   }
   ctx.restore();
 }
 
-// The farm view, or (key C) a close camera that follows Juno for a look at her and her bees.
-const CAMERA_FARM = { eye: CAMERA.eye.slice(), target: CAMERA.target.slice(), fov: CAMERA.fov };
+// A branching bolt: a jagged main channel from the cloud base to the hills, with forks.
+function drawLightningBolt(ctx, x, y, bottom, seed) {
+  const rnd = seededRandom(seed * 7919 + 17);
+  const paths = [];
+  const grow = function (x0, y0, len, width, depth) {
+    const pts = [[x0, y0]];
+    let px = x0, py = y0;
+    const steps = Math.round(len / 26);
+    for (let i = 0; i < steps; i++) {
+      px += (rnd() - 0.5) * 46 - (depth ? 10 : 0);
+      py += 18 + rnd() * 16;
+      pts.push([px, py]);
+      if (depth < 2 && rnd() < 0.28) grow(px, py, len * 0.4, width * 0.5, depth + 1);
+    }
+    paths.push([pts, width]);
+  };
+  grow(x, y, bottom - y, 5, 0);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const pass of [[18, 'rgba(160, 190, 255, 0.28)'], [6, 'rgba(210, 225, 255, 0.6)'], [1, '#ffffff']]) {
+    ctx.strokeStyle = pass[1];
+    for (const pth of paths) {
+      ctx.lineWidth = pass[0] === 1 ? pth[1] : pth[1] + pass[0] * (pth[1] / 5);
+      ctx.beginPath();
+      ctx.moveTo(pth[0][0][0], pth[0][0][1]);
+      for (const q of pth[0]) ctx.lineTo(q[0], q[1]);
+      ctx.stroke();
+    }
+  }
+}
+
+// The farm camera stands back far enough to show the buildings at their real height; key C
+// switches to a close camera that follows Juno.
+const CAMERA_FARM = { eye: [640, 280, 1020], target: [640, 180, 25], fov: 1.0, shift: 0.4 };
 
 function aimCamera(S) {
-  if (S.camZoom && S.screen !== 'title') {
-    const p = S.player;
-    const tx = Math.max(420, Math.min(860, p.x)), tz = p.y;
-    CAMERA.target = [tx, 70, tz - 20];
-    CAMERA.eye = [tx - 110, 250, tz + 430];
-    CAMERA.fov = 0.7;
+  const p = S.player;
+  const tx = Math.max(420, Math.min(860, p.x)), tz = p.y;
+  if (S.camZoom === 1 && S.screen !== 'title') {
+    CAMERA.target = [tx, 200, tz - 200];
+    CAMERA.eye = [tx - 90, 280, tz + 640];
+    CAMERA.fov = 0.85;
+    CAMERA.shift = 0.12;
+  } else if (S.camZoom && S.screen !== 'title') {
+    CAMERA.target = [tx, 60, tz - 40];
+    CAMERA.eye = [tx - 120, 190, tz + 360];
+    CAMERA.fov = 0.72;
+    CAMERA.shift = 0;
   } else {
     CAMERA.eye = CAMERA_FARM.eye.slice();
     CAMERA.target = CAMERA_FARM.target.slice();
     CAMERA.fov = CAMERA_FARM.fov;
+    CAMERA.shift = CAMERA_FARM.shift;
   }
 }

@@ -35,8 +35,9 @@ function renderGame(ctx, S) {
   ctx.clearRect(0, 0, SCREEN_W, SCREEN_H);
   if (GL3D.ok) {
     renderWorld3D(S);
+    drawPost(ctx, S);
     drawOverlay3D(ctx, S);
-    drawWeather(ctx, S);
+    if (!(S.todayEvent && S.todayEvent.type === 'storm')) drawWeather(ctx, S);
     drawStorm3D(ctx, S);
   } else {
     drawSky(ctx, S);

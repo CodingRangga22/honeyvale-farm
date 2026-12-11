@@ -129,7 +129,7 @@ function showToast(S, text, color) {
 
 // Season totals for the Season Complete recap; the year totals keep running alongside.
 function newSeasonLog() {
-  return { earned: 0, harvested: 0, storms: 0, pollinated: 0, eggs: 0, milk: 0, crops: {}, beeBonus: 0, beeHarvests: 0 };
+  return { earned: 0, harvested: 0, storms: 0, pollinated: 0, eggs: 0, milk: 0, crops: {}, beeBonus: 0, beeHarvests: 0, spent: 0, startCoins: 0 };
 }
 
 function logYear(S, key, n) {

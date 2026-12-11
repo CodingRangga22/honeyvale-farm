@@ -68,6 +68,7 @@ function spend(S, cost) {
   if (S.coins < cost) { showToast(S, 'Not enough coins', PAL.bad); playSound('deny'); return false; }
   S.coins -= cost;
   S.log.spent += cost;
+  S.seasonLog.spent += cost;
   return true;
 }
 

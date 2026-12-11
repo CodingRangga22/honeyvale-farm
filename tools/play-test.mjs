@@ -14,7 +14,7 @@ const errors = [];
 const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (!ok) failures.push(what); };
 const S = (cdp, expr) => evaluate(cdp, `(function(S){ return ${expr}; })(window.honeyvale.S)`);
 // Waits until a game condition holds (software WebGL in headless Chrome renders slowly).
-const until = async (cdp, expr, ms = 8000) => { for (let t = 0; t < ms; t += 100) { if (await S(cdp, expr)) return true; await cdp.sleep(100); } return false; };
+const until = async (cdp, expr, ms = 20000) => { for (let t = 0; t < ms; t += 100) { if (await S(cdp, expr)) return true; await cdp.sleep(100); } return false; };
 const run = (cdp, body) => evaluate(cdp, `(function(S){ ${body} })(window.honeyvale.S)`);
 // Screen points come from the game's own camera, so the test clicks what a player sees.
 const P = async (cdp, expr) => { const p = await evaluate(cdp, `(function(){ const q = ${expr}; return [Math.round(q.x), Math.round(q.y)]; })()`); return p; };
@@ -68,9 +68,11 @@ try {
   await pressKey(cdp, 'h');
   check(await S(cdp, 'S.showHelp === false'), 'H folds the controls card into the help chip');
   await pressKey(cdp, 'c');
-  check(await S(cdp, 'S.camZoom === true'), 'C switches to the close camera');
+  check(await S(cdp, 'S.camZoom === 1'), 'C switches to the mid camera');
   await pressKey(cdp, 'c');
-  check(await S(cdp, 'S.camZoom === false'), 'C switches back to the farm camera');
+  check(await S(cdp, 'S.camZoom === 2'), 'C again switches to the close camera');
+  await pressKey(cdp, 'c');
+  check(await S(cdp, 'S.camZoom === 0'), 'C switches back to the farm camera');
   await pressKey(cdp, 'm');
   await pressKey(cdp, 'b');
   check(await S(cdp, "S.screen === 'market'"), 'B opens the market');
@@ -152,7 +154,7 @@ try {
   check(await until(cdp, 'plotAt(S, 1, 1).bee'), 'bee jar click pollinates the crop (x2 harvest)');
   // A cow in the pasture gives milk when clicked.
   await run(cdp, 'S.cows = 1; S.cowMilked = [false];');
-  await click(cdp, ...await groundPt(cdp, 'cowSpot(0, window.honeyvale.S.time).x', 34, 'cowSpot(0, window.honeyvale.S.time).y'));
+  await click(cdp, ...await groundPt(cdp, 'cowSpot(0, window.honeyvale.S.time).x + COW_DX', 70, 'cowSpot(0, window.honeyvale.S.time).y'));
   
   check(await until(cdp, 'S.harvest.milk === 1 && S.cowMilked[0] === true'), 'click on a cow walks there and milks it');
   // Clicking the farmhouse walks home and sleeps.

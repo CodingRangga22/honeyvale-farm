@@ -162,7 +162,7 @@ void main() {
   vec3 c = uColor * ((0.34 + 0.2 * hemi) * uAmb + 0.72 * d * uSunCol);
   c = mix(c, uColor, uGlow);
   float f = clamp((length(vW - uEye) - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
-  c = mix(c, uFog, f * 0.75);
+  c = mix(c, uFog, f * 0.85 * (1.0 - step(0.95, uGlow)));
   o = vec4(c, uAlpha);
 }`;
 
@@ -228,6 +228,7 @@ function initGL3D(canvas) {
   try {
     GL3D.gl = gl;
     GL3D.prog = glCompile(gl, VS_LIT, FS_LIT);
+    GL3D.glows = [];
     GL3D.sky = glCompile(gl, VS_SKY, FS_SKY);
     GL3D.u = {};
     for (const n of ['uVP', 'uM', 'uColor', 'uSun', 'uEye', 'uFog', 'uAlpha', 'uFogNear', 'uFogFar', 'uGlow', 'uUseShadow', 'uLVP', 'uShadow', 'uAmb', 'uSunCol']) GL3D.u[n] = gl.getUniformLocation(GL3D.prog, n);
@@ -260,6 +261,7 @@ function initGL3D(canvas) {
       prism: glMesh(gl, meshPrism()),
       sky: glMesh(gl, [-1, -1, 3, -1, -1, 3], 2),
     };
+    initBatch3D();
     GL3D.ok = true;
   } catch (err) {
     console.warn('3D disabled: ' + err.message);
@@ -296,9 +298,9 @@ function beginShadowPass() {
   const gl = GL3D.gl;
   GL3D.pass = GL3D.shadowOk ? 'shadow' : 'off';
   if (!GL3D.shadowOk) return;
-  const c = [640, 0, 420];
-  const eye = [c[0] + SUN_DIR[0] * 1600, c[1] + SUN_DIR[1] * 1600, c[2] + SUN_DIR[2] * 1600];
-  GL3D.lvp = m4mul(m4ortho(-760, 760, -620, 620, 200, 3200), m4lookAt(eye, c, [0, 1, 0]));
+  const c = [640, 0, 300];
+  const eye = [c[0] + SUN_DIR[0] * 2400, c[1] + SUN_DIR[1] * 2400, c[2] + SUN_DIR[2] * 2400];
+  GL3D.lvp = m4mul(m4ortho(-1150, 1150, -1000, 1000, 200, 5200), m4lookAt(eye, c, [0, 1, 0]));
   gl.bindFramebuffer(gl.FRAMEBUFFER, GL3D.shadowFbo);
   gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
   gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -328,7 +330,10 @@ function beginFrame3D(skyTop, skyMid, skyLow, fog) {
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   const view = m4lookAt(CAMERA.eye, CAMERA.target, [0, 1, 0]);
-  const proj = m4persp(CAMERA.fov, SCREEN_W / SCREEN_H, 20, 6000);
+  const proj = m4persp(CAMERA.fov, SCREEN_W / SCREEN_H, 20, 12000);
+  // Lens shift, like an architecture camera: the image moves up without tilting the camera,
+  // so tall buildings stay upright and the sky stays in frame above the field.
+  proj[9] = -(CAMERA.shift || 0);
   GL3D.vp = m4mul(proj, view);
   GL3D.inv = m4invert(GL3D.vp);
   GL3D.eye = CAMERA.eye;
@@ -345,9 +350,14 @@ function beginFrame3D(skyTop, skyMid, skyLow, fog) {
     gl.uniform1i(GL3D.u.uShadow, 0);
   }
   gl.uniform3fv(GL3D.u.uEye, CAMERA.eye);
-  gl.uniform3fv(GL3D.u.uFog, hexColor(fog));
-  gl.uniform1f(GL3D.u.uFogNear, 900);
-  gl.uniform1f(GL3D.u.uFogFar, 3200);
+  // Haze: distance fades toward the horizon colour, so hills and mountains turn blue and soft.
+  GL3D.fogColor = hexColor(fog);
+  GL3D.fogNear = 1500;
+  GL3D.fogFar = 6200;
+  GL3D.glows = [];
+  gl.uniform3fv(GL3D.u.uFog, GL3D.fogColor);
+  gl.uniform1f(GL3D.u.uFogNear, GL3D.fogNear);
+  gl.uniform1f(GL3D.u.uFogFar, GL3D.fogFar);
   gl.uniform1f(GL3D.u.uAlpha, 1);
   gl.uniform1f(GL3D.u.uGlow, 0);
 }
@@ -366,6 +376,8 @@ function drawMesh(name, m, color, alpha, glow) {
   }
   gl.uniformMatrix4fv(GL3D.u.uM, false, m);
   gl.uniform3fv(GL3D.u.uColor, hexColor(color));
+  // Bright lamps, windows and bulbs are remembered for the bloom pass drawn over the frame.
+  if (glow !== undefined && glow >= 0.9 && !GL3D.noBloom && GL3D.glows.length < 200) GL3D.glows.push({ x: m[12], y: m[13], z: m[14], r: Math.hypot(m[0], m[1], m[2]), color: color });
   if (alpha !== undefined) gl.uniform1f(GL3D.u.uAlpha, alpha);
   if (glow !== undefined) gl.uniform1f(GL3D.u.uGlow, glow);
   gl.bindVertexArray(mesh.vao);
@@ -377,9 +389,9 @@ function drawMesh(name, m, color, alpha, glow) {
 // A soft contact shadow: a flat dark disc just above the ground.
 function drawShadow(x, z, rx, rz) {
   const gl = GL3D.gl;
-  if (GL3D.shadowOk) return;
+  if (GL3D.pass !== 'color') return;
   gl.depthMask(false);
-  drawMesh('cyl', M(x, 0.6, z, rx, 0.2, rz), '#1d3a12', 0.28);
+  drawMesh('cyl', M(x, 0.7, z, rx, 0.2, rz), '#14200c', GL3D.shadowOk ? 0.2 : 0.28);
   gl.depthMask(true);
 }
 

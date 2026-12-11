@@ -18,7 +18,7 @@ function useTool(S, col, row) {
   else if (tool.id === 'can') done = actWater(S, col, row);
   else if (tool.id === 'seed') done = actPlant(S, plot, col, row);
   else if (tool.id === 'sickle') done = actHarvest(S, plot, col, row);
-  else if (tool.id === 'bees') done = actReleaseBees(S, plot, col, row);
+  else if (tool.id === 'bees') { done = actReleaseBees(S, plot, col, row); S.player.pour = done; }
   if (done) S.energy = Math.max(0, S.energy - tool.energy);
   return done;
 }

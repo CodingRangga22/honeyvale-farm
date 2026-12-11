@@ -6,8 +6,8 @@
 
 An entry for the make.fun bounty [Make the best farming game](https://make.fun/bounty/best-farming-game-20261210-0800).
 
-A 3D farm in a sunny valley under grey mountains. Walk freely around the farmhouse, coop,
-red barn, windmill, pond and pasture. The twist is bees: release a bee jar on a growing crop
+A 3D farm at real scale in a valley under blue mountains. Walk freely around the cottage,
+coop, red barn, windmill, pond and pasture. The twist is bees: release a bee jar on a growing crop
 and it is pollinated, so its harvest is doubled (x2). Beehives make a new jar every morning,
 and wild bee swarms pollinate 5 crops at once.
 
@@ -15,9 +15,19 @@ and wild bee swarms pollinate 5 crops at once.
 
 ## What is in the game
 
-- Real 3D drawn with a small WebGL2 engine written for this game (no library): faceted
-  low-poly models, a sun shadow map, fog, drifting clouds and a turning windmill. If WebGL2
-  is missing, the game falls back to its own 2D canvas renderer.
+- Real 3D drawn with a small WebGL2 engine written for this game (no library, no textures,
+  every model built in code): a soft PCF sun shadow map, haze that turns the distance blue, a
+  lens-shift camera that keeps buildings upright, and a bloom, colour grade and vignette pass.
+  If WebGL2 is missing, the game falls back to its own 2D canvas renderer.
+- Real-world scale, 1 m = 64 units and one plot = 1 x 1 m: the farmer is 1.75 m tall, the
+  cottage has 3 m walls, a 6 m ridge and a 2.1 m door, the barn an 8 m ridge, the windmill an
+  11 m tower, cows stand 1.4 m at the shoulder, sweet corn grows 2 m tall.
+- About 15,000 grass blades in one GPU batch that sway in the wind (hard in a storm), plus
+  clover, wildflowers, pebbles, fallen leaves, worn footpaths, reeds round the pond, lily pads,
+  water that mirrors the sky, butterflies, birds, falling leaves, grazing cows, pecking hens,
+  chimney smoke and a washing line in the wind.
+- Bees fly in small swarms from Langstroth hives to flowering crops, leaving glowing pollen
+  trails; opening a bee jar lets a swarm out; ripe pollinated crops carry an x2 badge.
 - 12 crops across 4 seasons of 7 days, each with its own grow time, price, yield and seasons.
   A crop out of season will not plant. Crops grow in 5 stages that differ in shape and colour.
 - 5 tools: hoe, watering can, seed bag, harvest sickle and the bee jar.
@@ -30,11 +40,13 @@ and wild bee swarms pollinate 5 crops at once.
   (noon wind uproots dry crops on 3 plots), HEAT WAVE (soil dries at 1 PM), MARKET SURGE
   (one crop sells x3) and BLOSSOM RAIN (waters the field).
 - Light follows the clock: morning, full day, golden hour, dusk and night with the moon,
-  stars and glowing string lights. Storms darken the sky with heavy rain and lightning, and
-  the crops lean in the wind.
-- Full loop: title screen, play, a summary every night, a Season Complete recap (star grade,
-  earnings, harvests doubled by bees, best crop) on the last night of each season, a year-end
-  summary after day 28, restart.
+  stars, warm windows and glowing string lights. Storms bring low dark cloud, two layers of
+  rain, splashes, pond ripples, puddles, crops and grass bent by the wind and a branching
+  lightning bolt with a sky flash. The first snow falls on the last night of Fall.
+- Full loop: title screen, play, a summary every night, a Season Complete recap on the last
+  night of each season (star grade, coins at the start, earnings, spending and profit that add
+  up to the coins you hold, harvests doubled by bees, best crop), a year-end summary after
+  day 28, restart.
 
 ## Controls
 
@@ -48,7 +60,7 @@ and wild bee swarms pollinate 5 crops at once.
 | Z | sleep: end the day |
 | P | pause (R restarts the year) |
 | M | mute |
-| C | close camera that follows the farmer |
+| C | camera: whole farm, mid shot following the farmer, close-up |
 | H | show or hide the controls card |
 | Mouse | click a plot to walk there and use the tool; click the bin, cart, house or a cow; click tools, seeds, MARKET, SLEEP |
 
@@ -71,7 +83,9 @@ the dossier with the vendored make.fun library; set `MAKEFUN_OUTPUT_DIR=out` to 
 - `game/src/market.js` buying and selling
 - `game/src/sound.js` synthesized sound effects
 - `game/src/gl-core.js` the WebGL2 engine: meshes, camera, lighting, shadow map, picking
-- `game/src/scene3d-*.js`, `render3d.js` the 3D farm, crops and farmer, plus labels over them
+- `game/src/gl-batch.js` static GPU batches with per-vertex colour and wind sway
+- `game/src/scene3d-*.js`, `render3d.js` the 3D farm, nature, crops and farmer, plus labels
+- `game/src/post2d.js` bloom, colour grade, pollen motes, snow and vignette
 - `game/src/draw-*.js` HUD and screens, plus the 2D fallback world, all drawn with code
 - `game/src/input.js` keyboard and mouse
 - `game/src/autofarmer.js` scripted farmer for the title demo farm and screenshots

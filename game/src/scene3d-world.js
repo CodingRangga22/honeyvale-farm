@@ -1,324 +1,378 @@
-// The farm in 3D: meadow, mountains, drifting clouds, the farmhouse, coop, red barn, windmill,
-// shipping bin, market cart, pond, pasture, trees, beehives, hens and cows. Everything stands on
-// the same footprints the 2D layout uses (farmstead.js), so walking and clicking line up.
+// The farmstead in 3D at real scale (1 m = 64 units): a cottage with 3 m walls and a 6 m roof
+// ridge, a coop, a red barn with an 8 m ridge, an 11 m windmill, a shipping bin, a market stall,
+// the pond, the pasture with its cows, hens, Langstroth beehives, trees 6 to 14 m tall, the
+// stream and its bridge. Each building's front stands on the footprint of the 2D layout
+// (farmstead.js), so walking and clicking line up; the rest of the building runs back behind it.
 
 function winterNow(S) { return seasonIndexOf(S.day) === 3; }
+
+function windowLight() { return WORLD_MOOD.night > 0.25 || WORLD_MOOD.storm; }
+
+// A window: frame, glass that mirrors the sky by day and glows warm at night, cross bars.
+function drawWindow3D(x, y, z, w, h, facing) {
+  const lit = windowLight();
+  const ry = facing || 0;
+  const off = ry ? 0 : 1;
+  drawMesh('box', M(x, y - 4, z, w + 10, h + 8, 3, ry), '#f4ead8');
+  drawMesh('box', M(x, y, z + off * 1.5, w, h, 3, ry), lit ? '#ffcf6a' : '#8ab8d8', 1, lit ? 0.95 : 0.25);
+  drawMesh('box', M(x, y + h / 2 - 1.5, z + off * 3, w, 3, 2, ry), '#f4ead8');
+  drawMesh('box', M(x, y, z + off * 3, 3, h, 2, ry), '#f4ead8');
+}
 
 function drawTerrain3D(S) {
   const season = seasonOf(S);
   const winter = winterNow(S);
-  drawMesh('box', M(640, -10, 200, 6000, 10, 4200), season.ground);
-  // Rolling hills behind the farm.
-  const hill = winter ? '#e4ecf4' : '#78b84e';
-  for (const h of [[-200, -420, 520, 120], [420, -520, 640, 150], [1100, -460, 560, 130], [1700, -380, 520, 110], [760, -260, 420, 70]]) {
-    drawMesh('sphere', M(h[0], -20, h[1], h[2], h[3], 220), hill);
-  }
-  // Mountains far away, grey stone with snowy tops.
-  for (const m of [[-300, -2600, 700, 520], [480, -2900, 820, 640], [1240, -2700, 760, 560], [1900, -2500, 640, 460]]) {
-    drawMesh('cone', M(m[0], -10, m[1], m[2], m[3], 420), '#8c8f98');
-    drawMesh('cone', M(m[0], m[3] * 0.62 - 10, m[1], m[2] * 0.38, m[3] * 0.38, 420 * 0.38), winter ? '#ffffff' : '#d4d7de');
-  }
-  // Sun follows the clock; clouds drift.
-  const ev = S.todayEvent ? S.todayEvent.type : 'calm';
-  const stormy = ev === 'storm' || ev === 'rain';
-  const f = (S.clock - DAY_START_MIN) / (DAY_END_MIN - DAY_START_MIN);
-  if (!stormy && S.clock < 1140) drawMesh('sphere', M(-600 + f * 2600, 900 + Math.sin(f * Math.PI) * 500, -2600, 90, 90, 90), S.clock > 1000 ? '#ffb060' : '#fff4c0', 1, 1);
-  // Moon and stars once the sun is down.
-  if (!stormy && WORLD_MOOD.night > 0.4) {
-    drawMesh('sphere', M(260, 1250, -2600, 70, 70, 70), '#f4f2e0', 1, 1);
-    for (let i = 0; i < 40; i++) drawMesh('ball', M(-1400 + ((i * 397) % 4200), 900 + ((i * 211) % 900), -2900, 6, 6, 6), '#ffffff', 1, 1);
-  }
-  const drift = S.time * 8;
-  for (let i = 0; i < 6; i++) {
-    const x = ((i * 520 + drift) % 3400) - 1100;
-    const y = 640 + (i % 3) * 90, z = -1300 - (i % 2) * 300;
-    const col = stormy ? '#5e6a7c' : mixColor('#ffffff', '#3a3f6a', WORLD_MOOD.night * 0.8);
-    drawMesh('sphere', M(x, y, z, 150, 70, 90), col, 1, 0.75);
-    drawMesh('sphere', M(x - 110, y - 20, z, 90, 55, 70), col, 1, 0.75);
-    drawMesh('sphere', M(x + 120, y - 15, z, 100, 50, 70), col, 1, 0.75);
-    drawMesh('sphere', M(x + 20, y + 40, z, 90, 60, 70), col, 1, 0.75);
-  }
-  // Farm road in front of the buildings and the step to the door.
-  const dirt = winter ? '#d8d0cc' : '#d9a868';
-  drawMesh('box', M(644, 0, 292, 716, 1.2, 36), dirt);
-  drawMesh('box', M(HOUSE.door.x, 0, 276, 40, 1.2, 14), dirt);
-  // Grass tufts and flowers scattered on the meadow (not on the field or paths).
-  for (let i = 0; i < 90; i++) {
-    const x = 200 + (i * 211) % 900, z = 160 + (i * 137) % 620;
-    if (x > FIELD_X - 14 && x < FIELD_X + FIELD_COLS * TILE + 14 && z > FIELD_Y - 14 && z < FIELD_Y + FIELD_ROWS * TILE + 14) continue;
-    if (z > 268 && z < 316) continue;
-    drawMesh('cone', M(x, 0, z, 4, 12, 4), winter ? '#dfe6f0' : '#4f9f3a');
-    if (!winter && i % 4 === 0) drawMesh('ball', M(x + 6, 7, z + 2, 3, 3, 3), i % 8 ? '#fff6a0' : '#ffffff', 1, 0.4);
+  drawMesh('box', M(640, -10, -1600, 16000, 10, 9000), season.ground);
+  // Far scenery and the sky cast no shadow on the farm, so the shadow pass skips them.
+  if (GL3D.pass === 'color') { drawBackdrop3D(S); drawSkyObjects3D(S); }
+  // Farm road in front of the buildings, with a stone step up to the cottage door.
+  const dirt = winter ? '#d8d0cc' : '#d2a066';
+  drawMesh('box', M(620, 0, 292, 960, 1.2, 38), dirt);
+  drawMesh('box', M(HOUSE.door.x, 0, 280, 80, 6, 18), '#a8a39a');
+  // Puddles darken the road and lawn in a storm.
+  if (WORLD_MOOD.storm) {
+    for (const p of [[330, 296, 40, 10], [560, 300, 54, 12], [780, 290, 46, 10], [960, 298, 30, 9], [250, 700, 50, 20], [760, 700, 60, 18]]) {
+      drawMesh('cyl', M(p[0], 1.3, p[1], p[2], 0.3, p[3]), '#5a6a80', 0.55, 0.2);
+    }
   }
 }
 
-function drawTree3D(x, z, s, color) {
-  drawShadow(x + 6, z + 4, 34 * s, 22 * s);
-  drawMesh('cyl', M(x, 0, z, 7 * s, 48 * s, 7 * s), '#7a4a2a');
-  drawMesh('sphere', M(x - 14 * s, 60 * s, z, 28 * s, 26 * s, 28 * s), color);
-  drawMesh('sphere', M(x + 16 * s, 64 * s, z + 4, 26 * s, 24 * s, 26 * s), color);
-  drawMesh('sphere', M(x, 86 * s, z - 2, 30 * s, 28 * s, 30 * s), color);
+// [x, z, height in metres] of the leafy trees; pines ring the back of the valley.
+const FARM_TREES = [[1290, 560, 7.5], [-420, 560, 8.5], [1500, -200, 8], [-700, 100, 9]];
+
+function drawTree3D(x, z, h, color, i) {
+  const s = h * MT;
+  drawShadow(x + 10, z + 6, s * 0.28, s * 0.2);
+  const bark = i % 2 ? '#6a4228' : '#7a5034';
+  drawMesh('cyl', M(x, 0, z, s * 0.04, s * 0.5, s * 0.04), bark);
+  drawMesh('cyl', M(x + s * 0.02, s * 0.32, z, s * 0.022, s * 0.22, s * 0.022, 0, 0, -0.6), bark);
+  drawMesh('cyl', M(x - s * 0.02, s * 0.36, z, s * 0.02, s * 0.2, s * 0.02, 0, 0, 0.7), bark);
+  // Layered leaf clusters: a darker inner mass, then lighter clumps around it.
+  const dark = mixColor(color, '#1a2a10', 0.25), light = mixColor(color, '#ffffff', 0.12);
+  drawMesh('sphere', M(x, s * 0.66, z, s * 0.26, s * 0.24, s * 0.26), dark);
+  const clumps = [[-0.2, 0.58, 0.05, 0.16], [0.2, 0.6, -0.04, 0.17], [0, 0.82, 0, 0.18], [-0.12, 0.74, 0.16, 0.14], [0.14, 0.76, 0.14, 0.15], [0.02, 0.6, 0.2, 0.14], [-0.08, 0.9, -0.08, 0.12]];
+  for (let k = 0; k < clumps.length; k++) {
+    const c = clumps[k];
+    drawMesh('sphere', M(x + c[0] * s, c[1] * s, z + c[2] * s, c[3] * s, c[3] * s * 0.9, c[3] * s), k % 2 ? light : color);
+  }
+}
+
+function drawPine3D(x, z, h, color, snow) {
+  const s = h * MT;
+  drawMesh('cyl', M(x, 0, z, s * 0.03, s * 0.25, s * 0.03), '#5a3a22');
+  for (let k = 0; k < 4; k++) {
+    const w = s * (0.22 - k * 0.04);
+    drawMesh('cone', M(x, s * (0.14 + k * 0.19), z, w, s * 0.34, w), k % 2 ? color : mixColor(color, '#0a1a10', 0.2));
+    if (snow) drawMesh('cone', M(x, s * (0.3 + k * 0.19), z, w * 0.5, s * 0.17, w * 0.5), '#ffffff');
+  }
 }
 
 function drawTrees3D(S) {
   const c = seasonOf(S).tree;
-  for (const t of [[230, 250, 1.3], [250, 450, 1.1], [1040, 300, 1.2], [1030, 560, 1.1], [1020, 720, 1.0], [210, 700, 1.0], [700, 120, 1.1], [600, 110, 0.9], [1080, 160, 1.3], [180, 150, 1.4]]) {
-    drawTree3D(t[0], t[1], t[2], c);
+  for (let i = 0; i < FARM_TREES.length; i++) drawTree3D(FARM_TREES[i][0], FARM_TREES[i][1], FARM_TREES[i][2], c, i);
+  const pine = winterNow(S) ? '#5a7a6a' : '#2f6a42';
+  for (let i = 0; i < 26; i++) {
+    const x = -1500 + i * 170 + (i % 3) * 40, z = -1000 - (i % 4) * 90;
+    drawPine3D(x, z, 9 + (i % 5) * 1.3, pine, winterNow(S));
   }
-  // A dark pine wood rings the back of the valley.
-  const pine = winterNow(S) ? '#5a7a6a' : '#2f7a4a';
-  for (let i = 0; i < 22; i++) {
-    const x = -260 + i * 82 + (i % 3) * 14, z = -60 - (i % 4) * 46;
-    drawPine3D(x, z, 1.1 + (i % 5) * 0.16, pine, winterNow(S));
-  }
-  for (const t of [[120, 380, 1.2], [1180, 420, 1.3], [1210, 250, 1.1], [90, 560, 1.0]]) drawPine3D(t[0], t[1], t[2], pine, winterNow(S));
+  for (const t of [[-560, 300, 10], [1560, 400, 10], [1700, 0, 11]]) drawPine3D(t[0], t[1], t[2], pine, winterNow(S));
 }
 
-// Three stacked cones on a stub trunk; snow caps the tiers in winter.
-function drawPine3D(x, z, s, color, snow) {
-  drawMesh('cyl', M(x, 0, z, 6 * s, 26 * s, 6 * s), '#6a4024');
-  for (let k = 0; k < 3; k++) {
-    const w = (38 - k * 10) * s;
-    drawMesh('cone', M(x, (18 + k * 30) * s, z, w, 46 * s, w), color);
-    if (snow) drawMesh('cone', M(x, (40 + k * 30) * s, z, w * 0.5, 24 * s, w * 0.5), '#ffffff');
-  }
-}
-
-// A stream runs down the right side of the farm under a small plank bridge.
+// A stream down the right side of the farm under a plank bridge 1.8 m wide.
 function drawStream3D(S) {
-  const water = winterNow(S) ? '#cfe6f6' : '#4aa8e0';
-  const pts = [[1150, -200], [1130, 0], [1160, 180], [1120, 360], [1150, 520], [1110, 700], [1140, 900]];
+  const winter = winterNow(S);
+  const water = winter ? '#cfe6f6' : mixColor('#3a98d0', skyTint(), 0.3);
+  const pts = [[1150, -900], [1130, -300], [1160, 0], [1130, 292], [1150, 520], [1110, 760], [1140, 1100]];
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], b = pts[i + 1];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const ry = Math.atan2(b[0] - a[0], b[1] - a[1]);
     const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-    drawMesh('box', M(mx, 0, mz, 74, 1.6, len + 30, ry), '#c9b48a');
-    drawMesh('box', M(mx, 0.4, mz, 56, 1.8, len + 30, ry), water);
+    drawMesh('box', M(mx, 0, mz, 110, 1.6, len + 40, ry), '#b8a47a');
+    drawMesh('box', M(mx, 0.4, mz, 88, 1.8, len + 40, ry), water, 1, 0.2);
   }
-  for (let i = 0; i < 14; i++) {
-    const p = pts[i % pts.length];
-    drawMesh('ball', M(p[0] + (i % 2 ? 34 : -34), 2, p[1] + i * 9, 9, 5, 8), '#9a9aa0');
+  for (let i = 0; i < 18; i++) {
+    const p = pts[1 + i % 5];
+    drawMesh('ball', M(p[0] + (i % 2 ? 52 : -52), 2, p[1] + i * 14 - 100, 10, 6, 9), '#9a9aa0');
   }
-  // Plank bridge with rails where the farm road crosses.
-  const bz = 292, bx = 1132;
-  drawMesh('box', M(bx, 4, bz, 110, 6, 48), '#a86a3a');
-  for (let k = -2; k <= 2; k++) drawMesh('box', M(bx + k * 20, 10, bz, 3, 0.8, 48), '#7a4a26');
+  // Moving glints on the water.
+  for (let i = 0; i < 10; i++) {
+    const z = ((S.time * 60 + i * 190) % 1700) - 500;
+    drawMesh('box', M(1140 + Math.sin(z * 0.01) * 14, 2.4, z, 14, 0.3, 3), '#e8f6ff', 0.7, 0.8);
+  }
+  const bz = 292, bx = 1135;
+  drawMesh('box', M(bx, 6, bz, 150, 8, 115), '#a86a3a');
+  for (let k = -3; k <= 3; k++) drawMesh('box', M(bx + k * 21, 14, bz, 3, 0.8, 115), '#7a4a26');
   for (const side of [-1, 1]) {
-    drawMesh('box', M(bx, 10, bz + side * 22, 110, 4, 4), '#7a4a26');
-    for (const k of [-50, 0, 50]) drawMesh('box', M(bx + k, 10, bz + side * 22, 5, 26, 5), '#7a4a26');
-    drawMesh('box', M(bx, 34, bz + side * 22, 112, 5, 5), '#8a5530');
+    for (const k of [-70, -23, 23, 70]) drawMesh('box', M(bx + k, 14, bz + side * 55, 6, 64, 6), '#7a4a26');
+    drawMesh('box', M(bx, 74, bz + side * 55, 152, 6, 6), '#8a5530');
+    drawMesh('box', M(bx, 46, bz + side * 55, 150, 4, 4), '#8a5530');
   }
 }
 
-// Festival string lights on poles along the farm road, glowing warm.
+// Festival string lights on 2.6 m poles in front of the buildings, glowing warm.
 function drawStringLights3D(S) {
-  const poles = [[300, 300], [470, 300], [640, 300], [800, 300]];
+  const poles = [[160, 266], [470, 266], [640, 266], [800, 266]];
   const bulbs = ['#ffd23a', '#ff6a5a', '#7ad8ff', '#9aff7a', '#ffb0e0'];
-  for (const p of poles) {
-    drawMesh('cyl', M(p[0], 0, p[1], 4, 92, 4), '#6a4024');
-    drawMesh('ball', M(p[0], 92, p[1], 6, 6, 6), '#6a4024');
-  }
+  const on = WORLD_MOOD.night > 0.15 || WORLD_MOOD.storm || S.clock > 1020;
+  for (const p of poles) drawMesh('cyl', M(p[0], 0, p[1], 3.5, 166, 3.5), '#6a4024');
   for (let i = 0; i < poles.length - 1; i++) {
     const a = poles[i], b = poles[i + 1];
-    for (let k = 1; k < 9; k++) {
-      const t = k / 9;
-      const x = a[0] + (b[0] - a[0]) * t;
-      const y = 90 - Math.sin(t * Math.PI) * 22;
-      drawMesh('ball', M(x, y, a[1], 4.5, 5.5, 4.5), bulbs[(i * 8 + k) % bulbs.length], 1, 0.9);
-      drawMesh('box', M(x, y, a[1], 170 / 9, 0.8, 0.8), '#3a2a1a');
+    const n = Math.round((b[0] - a[0]) / 22);
+    const sag = function (t) { return 160 - Math.sin(t * Math.PI) * 30; };
+    for (let k = 1; k < n; k++) {
+      const t = k / n;
+      drawMesh('ball', M(a[0] + (b[0] - a[0]) * t, sag(t) - 5, a[1], 3.6, 4.6, 3.6), bulbs[(i * 8 + k) % bulbs.length], 1, on ? 1 : 0.4);
+    }
+    for (let k = 0; k < n; k++) {
+      const t0 = k / n, t1 = (k + 1) / n;
+      const x0 = a[0] + (b[0] - a[0]) * t0, x1 = a[0] + (b[0] - a[0]) * t1;
+      const y0 = sag(t0), y1 = sag(t1);
+      drawMesh('box', M((x0 + x1) / 2, (y0 + y1) / 2, a[1], x1 - x0 + 1, 0.8, 0.8, 0, 0, Math.atan2(y1 - y0, x1 - x0)), '#3a2a1a');
     }
   }
 }
 
-// Flower beds along the house front.
 function drawFlowerBeds3D(S) {
   if (winterNow(S)) return;
   const petals = ['#ff6a8a', '#ffd23a', '#ffffff', '#c07aff'];
-  for (let i = 0; i < 12; i++) {
-    const x = 300 + i * 13, z = 284 + (i % 2) * 6;
-    drawMesh('cyl', M(x, 0, z, 1.4, 9, 1.4), '#3a8a2a');
-    drawMesh('ball', M(x, 11, z, 4.5, 4, 4.5), petals[i % petals.length], 1, 0.3);
+  drawMesh('box', M(250, 0, 278, 190, 6, 10), '#8a5a3a');
+  for (let i = 0; i < 18; i++) {
+    const x = 160 + i * 10.5, z = 277 + (i % 2) * 3;
+    drawMesh('cyl6', M(x, 4, z, 1, 14, 1), '#3a8a2a');
+    drawMesh('ball', M(x, 19, z, 3.6, 3, 3.6), petals[i % petals.length], 1, 0.3);
   }
 }
 
+// Cottage: 5.3 x 6 m, walls 3 m, roof ridge 6 m, door 2.1 m, windows 1.2 m tall, a dormer,
+// a chimney with smoke, a porch roof and a washing line that flaps in the wind.
 function drawHouse3D(S) {
-  const cx = HOUSE.x + HOUSE.w / 2, cz = 225;
+  const x0 = 150, x1 = 486, front = 272, depth = 384;
+  const cx = (x0 + x1) / 2, cz = front - depth / 2, w = x1 - x0;
   const winter = winterNow(S);
-  drawShadow(cx + 14, cz + 10, 100, 62);
-  drawMesh('box', M(cx, 0, cz, 166, 12, 96), '#a8643a');
-  drawMesh('box', M(cx, 0, cz, 160, 88, 90), '#f3e6cc');
-  for (const bx of [-78, 78]) drawMesh('box', M(cx + bx, 0, cz + 45, 8, 88, 4), '#8a5230');
-  drawMesh('box', M(cx, 84, cz + 45, 164, 6, 4), '#8a5230');
-  drawMesh('prism', M(cx, 88, cz, 192, 62, 116), winter ? '#f4f8ff' : '#d9a24a');
-  drawMesh('box', M(cx + 50, 104, cz - 14, 18, 62, 18), '#8a4a32');
-  drawMesh('box', M(HOUSE.door.x, 0, cz + 46, 30, 54, 4), '#6a3420');
-  drawMesh('ball', M(HOUSE.door.x + 9, 26, cz + 49, 3, 3, 3), '#ffc93a', 1, 0.8);
-  for (const wx of [cx - 52, cx + 52]) {
-    drawMesh('box', M(wx, 34, cz + 46, 34, 30, 3), '#8a5230');
-    drawMesh('box', M(wx, 37, cz + 47, 28, 24, 3), '#ffd77a', 1, 0.7);
+  drawShadow(cx + 20, cz + 30, w * 0.6, depth * 0.55);
+  drawMesh('box', M(cx, 0, cz, w + 8, 16, depth + 8), '#9a948a');
+  drawMesh('box', M(cx, 0, cz, w, 192, depth), '#f3e6cc');
+  for (const bx of [x0 + 4, x1 - 4]) drawMesh('box', M(bx, 0, front, 10, 192, 6), '#8a5230');
+  drawMesh('box', M(cx, 186, front + 1, w + 4, 8, 6), '#8a5230');
+  const roof = winter ? '#f4f8ff' : '#b8602a';
+  drawMesh('prism', M(cx, 192, cz, w + 44, 192, depth + 44), roof);
+  // Dormer window in the roof front.
+  drawMesh('box', M(cx - 60, 222, front - 80, 84, 84, 60), '#f3e6cc');
+  drawMesh('prism', M(cx - 60, 304, front - 80, 100, 44, 72, Math.PI / 2), roof);
+  drawWindow3D(cx - 60, 258, front - 49, 44, 44);
+  // Door 2.1 m with a porch roof on two posts.
+  drawMesh('box', M(HOUSE.door.x, 16, front + 1, 70, 134, 4), '#6a3420');
+  drawMesh('box', M(HOUSE.door.x, 16 + 134, front + 2, 78, 6, 4), '#4a2414');
+  drawMesh('ball', M(HOUSE.door.x + 24, 80, front + 5, 3, 3, 3), '#ffc93a', 1, 0.8);
+  drawMesh('box', M(HOUSE.door.x, 168, front + 28, 116, 5, 64, 0, 0.25, 0), roof);
+  for (const s of [-1, 1]) drawMesh('cyl', M(HOUSE.door.x + s * 52, 0, front + 54, 3, 172, 3), '#8a5230');
+  for (const wx of [196, 268, 446]) drawWindow3D(wx, 98, front + 1, 52, 74);
+  drawWindow3D(x1 + 1, 98, cz + 60, 60, 70, Math.PI / 2);
+  // Chimney and smoke.
+  const chx = 210, chz = cz - 30;
+  drawMesh('box', M(chx, 250, chz, 40, 210, 40), '#8a4a32');
+  drawMesh('box', M(chx, 458, chz, 46, 8, 46), '#6a3424');
+  for (let i = 0; i < 5; i++) {
+    const k = (S.time * 0.25 + i / 5) % 1;
+    const r = 14 + k * 30;
+    const lean = WORLD_MOOD.storm ? 160 : 50;
+    drawMesh('ball', M(chx + k * lean, 470 + k * 200, chz, r, r, r), WORLD_MOOD.storm ? '#9aa0aa' : '#f4f4f4', 0.75 - k * 0.65, 0.5);
   }
-  // Chimney smoke puffs.
-  for (let i = 0; i < 3; i++) {
-    const k = (S.time * 0.4 + i / 3) % 1;
-    drawMesh('ball', M(cx + 50 + k * 20, 175 + k * 70, cz - 14, 8 + k * 10, 8 + k * 10, 8 + k * 10), '#ffffff', 0.7 - k * 0.6, 0.6);
+  // Washing line on the lawn beside the cottage.
+  for (const px of [20, 128]) drawMesh('cyl', M(px, 0, 240, 2.5, 118, 2.5), '#8a5230');
+  drawMesh('box', M(74, 114, 240, 108, 0.8, 0.8), '#e8e0d0');
+  const cloth = ['#ffffff', '#ff8a6a', '#7ab8ff', '#ffd23a'];
+  const gust = WORLD_MOOD.storm ? 0.9 : 0.25;
+  for (let i = 0; i < 4; i++) {
+    const sw = Math.sin(S.time * 3 + i) * gust;
+    drawMesh('box', M(34 + i * 26, 86, 240, 20, 28, 1.5, 0, sw, 0), cloth[i]);
   }
 }
 
+// Coop: 2.1 x 3 m, ridge 2.8 m, a hen door with a ramp and a 1 m picket fence round the yard.
 function drawCoop3D(S) {
-  const cx = COOP.x + COOP.w / 2, cz = 227;
-  drawShadow(cx + 10, cz + 8, 74, 50);
-  drawMesh('box', M(cx, 0, cz, 116, 60, 78), '#c0803f');
-  for (let x = -48; x <= 48; x += 16) drawMesh('box', M(cx + x, 0, cz + 39.5, 3, 60, 2), '#8a5028');
-  drawMesh('prism', M(cx, 60, cz, 134, 44, 96), winterNow(S) ? '#f4f8ff' : '#2f8f8a');
-  drawMesh('box', M(COOP.door.x, 0, cz + 40, 28, 40, 3), '#3a1a14');
-  drawMesh('cyl', M(cx, 46, cz + 40, 8, 2, 8, 0, Math.PI / 2, 0), '#ffd77a', 1, 0.7);
-  // Hen yard fence.
-  for (let x = HEN_YARD.x; x <= HEN_YARD.x + HEN_YARD.w; x += 18) drawMesh('box', M(x, 0, 302, 5, 20, 5), '#f0d4a0');
-  drawMesh('box', M(HEN_YARD.x + HEN_YARD.w / 2, 12, 302, HEN_YARD.w, 4, 3), '#f0d4a0');
+  const x0 = 490, x1 = 622, front = 272, depth = 192;
+  const cx = (x0 + x1) / 2, cz = front - depth / 2, w = x1 - x0;
+  drawShadow(cx + 12, cz + 20, w * 0.6, depth * 0.55);
+  drawMesh('box', M(cx, 0, cz, w, 112, depth), '#c0803f');
+  for (let x = -w / 2 + 8; x <= w / 2 - 8; x += 15) drawMesh('box', M(cx + x, 0, front + 0.5, 3, 112, 2), '#8a5028');
+  drawMesh('prism', M(cx, 112, cz, w + 26, 67, depth + 20), winterNow(S) ? '#f4f8ff' : '#2f8f8a');
+  drawMesh('box', M(COOP.door.x - 30, 0, front + 1, 54, 96, 3), '#5a2a18');
+  drawMesh('box', M(COOP.door.x + 34, 6, front + 1, 26, 26, 3), '#2a140c');
+  drawMesh('box', M(COOP.door.x + 34, 0, front + 18, 22, 3, 40, 0, -0.35, 0), '#a86a3a');
+  drawWindow3D(cx + 30, 64, front + 1, 30, 26);
+  for (let x = HEN_YARD.x; x <= HEN_YARD.x + HEN_YARD.w; x += 12) drawMesh('box', M(x, 0, 304, 5, 60, 3), '#f4e2c0');
+  for (const h of [18, 46]) drawMesh('box', M(HEN_YARD.x + HEN_YARD.w / 2, h, 303, HEN_YARD.w, 5, 3), '#f0d4a0');
 }
 
+// Barn: 5.3 m across the front and 8 m deep, walls 4 m, ridge 8 m, double doors 3.4 m.
 function drawBarn3D(S) {
-  const cx = BARN.door.x, cz = 222;
+  const x0 = 735, x1 = 1075, front = 272, depth = 520;
+  const cx = (x0 + x1) / 2, cz = front - depth / 2, w = x1 - x0;
   const winter = winterNow(S);
-  drawShadow(cx + 16, cz + 10, 112, 66);
-  drawMesh('box', M(cx, 0, cz, 172, 108, 100), '#c0392f');
-  for (const bx of [-86, 86]) drawMesh('box', M(cx + bx, 0, cz + 50, 8, 108, 6), '#fff6e0');
-  drawMesh('box', M(cx, 104, cz + 50, 176, 6, 6), '#fff6e0');
-  // Gable end facing the farm: red triangle under a teal roof.
-  drawMesh('prism', M(cx, 108, cz, 104, 66, 176, Math.PI / 2), '#c0392f');
-  drawMesh('prism', M(cx, 106, cz, 96, 76, 198, Math.PI / 2), winter ? '#f4f8ff' : '#2f8f8a');
-  drawMesh('box', M(cx, 0, cz + 51, 72, 76, 3), '#a8302a');
-  drawMesh('box', M(cx, 0, cz + 52, 76, 5, 3), '#fff6e0');
-  drawMesh('box', M(cx, 72, cz + 52, 76, 5, 3), '#fff6e0');
-  for (const bx of [-36, 36]) drawMesh('box', M(cx + bx, 0, cz + 52, 5, 76, 3), '#fff6e0');
-  drawMesh('box', M(cx - 33, 37, cz + 54, 90, 5, 2, 0, 0, 0.86), '#fff6e0');
-  drawMesh('box', M(cx + 33, 37, cz + 54, 90, 5, 2, 0, 0, -0.86), '#fff6e0');
-  drawMesh('box', M(cx, 126, cz + 52, 30, 26, 3), '#3a1a14');
-  // Weathervane with a little rooster.
-  drawMesh('cyl', M(cx, 180, cz - 30, 1.5, 34, 1.5), '#2a1a10');
-  drawMesh('ball', M(cx + 3, 216, cz - 30, 9, 6, 3), '#2a1a10');
-  drawMesh('ball', M(cx + 11, 222, cz - 30, 4, 4, 3), '#2a1a10');
+  drawShadow(cx + 24, cz + 40, w * 0.62, depth * 0.55);
+  drawMesh('box', M(cx, 0, cz, w + 8, 14, depth + 8), '#8a847a');
+  drawMesh('box', M(cx, 0, cz, w, 256, depth), '#b83a2e');
+  for (let x = x0 + 14; x < x1; x += 22) drawMesh('box', M(x, 14, front + 0.5, 2, 242, 1.5), '#9a2e24');
+  for (const bx of [x0 + 5, x1 - 5]) drawMesh('box', M(bx, 0, front + 1, 10, 256, 6), '#fff6e0');
+  drawMesh('box', M(cx, 250, front + 1, w + 6, 8, 6), '#fff6e0');
+  drawMesh('prism', M(cx, 256, cz, depth, 256, w, Math.PI / 2), '#b83a2e');
+  drawMesh('prism', M(cx, 252, cz, depth + 30, 270, w + 40, Math.PI / 2), winter ? '#f4f8ff' : '#3a6a7a');
+  // Big double doors with white cross braces.
+  const dw = 150, dh = 218;
+  drawMesh('box', M(cx, 14, front + 2, dw, dh, 3), '#a8302a');
+  drawMesh('box', M(cx, 14 + dh, front + 3, dw + 10, 7, 3), '#fff6e0');
+  for (const bx of [-dw / 2, 0, dw / 2]) drawMesh('box', M(cx + bx, 14, front + 3, 6, dh, 3), '#fff6e0');
+  for (const s of [-1, 1]) {
+    drawMesh('box', M(cx + s * dw / 4, 14 + dh / 2, front + 4, Math.hypot(dw / 2, dh) - 6, 5, 2, 0, 0, s * Math.atan2(dh, dw / 2)), '#fff6e0');
+  }
+  // Hay loft door, a window either side, and a lamp over the loft.
+  drawMesh('box', M(cx, 300, front + 2, 70, 70, 3), '#3a1a14');
+  drawMesh('box', M(cx, 296, front + 3, 80, 5, 3), '#fff6e0');
+  for (const s of [-1, 1]) drawWindow3D(cx + s * 120, 120, front + 2, 34, 40);
+  drawMesh('ball', M(cx, 410, front + 6, 9, 9, 3), '#ffcf6a', 1, windowLight() ? 1 : 0.5);
+  drawMesh('cyl', M(cx, 500, cz + 40, 2, 70, 2), '#2a1a10');
+  drawMesh('box', M(cx, 560, cz + 40, 50, 3, 3, Math.sin(S.time * 0.3) * 0.6), '#2a1a10');
+  drawMesh('ball', M(cx + 6, 578, cz + 40, 14, 9, 4), '#2a1a10');
 }
 
+// Windmill: an 11 m tower behind the coop, four 5 m sails turning slowly.
 function drawWindmill3D(S) {
-  const x = 762, z = 170;
-  drawShadow(x + 10, z + 6, 30, 22);
-  drawMesh('frustum', M(x, 0, z, 26, 150, 26), '#f3e6cc');
-  drawMesh('cone', M(x, 150, z, 22, 36, 22), '#2f8f8a');
-  drawMesh('box', M(x, 0, z + 22, 14, 26, 6), '#6a3420');
-  const a = S.time * 0.8;
-  drawMesh('ball', M(x, 140, z + 24, 7, 7, 7), '#6a3420');
+  const x = 640, z = -250;
+  drawShadow(x + 20, z + 20, 110, 90);
+  drawMesh('frustum', M(x, 0, z, 78, 640, 78), '#f3e6cc');
+  for (let k = 1; k < 4; k++) drawMesh('cyl', M(x, k * 160, z, 78 - k * 9, 6, 78 - k * 9), '#d8c8a8');
+  drawMesh('cone', M(x, 640, z, 62, 110, 62), '#2f8f8a');
+  drawMesh('box', M(x, 0, z + 74, 50, 110, 10), '#6a3420');
+  drawWindow3D(x, 360, z + 64, 30, 40);
+  const a = S.time * (WORLD_MOOD.storm ? 1.4 : 0.35);
+  const hub = [x, 640, z + 78];
+  drawMesh('ball', M(hub[0], hub[1], hub[2], 16, 16, 16), '#6a3420');
   for (let i = 0; i < 4; i++) {
     const ang = a + i * Math.PI / 2;
-    drawMesh('box', M(x, 140, z + 26, 14, 76, 2, 0, 0, ang), '#fff6e0');
-    drawMesh('box', M(x, 140, z + 27, 3, 78, 2, 0, 0, ang), '#b8844a');
+    // A box rotated about Z grows along its rotated Y axis from the hub outward.
+    drawMesh('box', M(hub[0], hub[1], hub[2] + 4, 6, 320, 4, 0, 0, ang), '#7a4a2a');
+    const ox = -Math.sin(ang) * 0, oy = 0;
+    drawMesh('box', M(hub[0] + Math.cos(ang) * 26 + ox, hub[1] + Math.sin(ang) * 26 + oy, hub[2] + 6, 46, 300, 2, 0, 0, ang), '#fff6e0', 1, 0.1);
   }
 }
 
+// Shipping bin: 1.2 x 0.8 x 0.9 m with a slanted lid.
 function drawShipBin3D(S) {
   const cx = SHIP_BIN.x + SHIP_BIN.w / 2, cz = SHIP_BIN.y + SHIP_BIN.h / 2;
-  drawShadow(cx + 6, cz + 6, 40, 30);
-  drawMesh('box', M(cx, 0, cz, 64, 32, 46), '#9a5a2a');
-  drawMesh('box', M(cx - 16, 4, cz + 23.5, 4, 24, 1), '#6a3a1a');
-  drawMesh('box', M(cx + 16, 4, cz + 23.5, 4, 24, 1), '#6a3a1a');
-  drawMesh('box', M(cx, 32, cz - 2, 70, 7, 52, 0, -0.12, 0), '#d08a44');
+  drawShadow(cx + 6, cz + 6, 48, 34);
+  drawMesh('box', M(cx, 0, cz, 77, 54, 51), '#9a5a2a');
+  for (const k of [-24, 0, 24]) drawMesh('box', M(cx + k, 4, cz + 26, 4, 46, 1.5), '#6a3a1a');
+  drawMesh('box', M(cx, 54, cz - 2, 82, 6, 56, 0, -0.14, 0), '#d08a44');
   if (binValue(S) > 0) {
-    drawMesh('ball', M(cx - 12, 40, cz, 9, 9, 9), '#ff4f6a');
-    drawMesh('ball', M(cx + 8, 42, cz - 4, 10, 9, 10), '#ffd23a');
+    drawMesh('ball', M(cx - 14, 60, cz + 4, 8, 8, 8), '#ff4f6a');
+    drawMesh('ball', M(cx + 8, 62, cz, 9, 8, 9), '#ffd23a');
   }
 }
 
+// Market stall: 2.2 m counter, awning 2.4 m high, crates of produce and two cart wheels.
 function drawCart3D(S) {
-  const cx = CART.x + CART.w / 2, cz = CART.y + CART.h / 2;
-  drawShadow(cx + 8, cz + 10, 64, 46);
-  drawMesh('box', M(cx, 22, cz, 104, 26, 70), '#9a5a2a');
-  for (const wx of [cx - 36, cx + 36]) {
-    drawMesh('cyl', M(wx, 18, cz + 36, 17, 6, 17, 0, Math.PI / 2, 0), '#5a3020');
-    drawMesh('cyl', M(wx, 18, cz + 38, 5, 6, 5, 0, Math.PI / 2, 0), '#c49a5a');
+  const cx = CART.x + CART.w / 2 + 6, cz = CART.y + CART.h / 2;
+  drawShadow(cx + 8, cz + 10, 80, 56);
+  drawMesh('box', M(cx, 20, cz, 140, 38, 80), '#9a5a2a');
+  for (const wx of [cx - 50, cx + 50]) {
+    drawMesh('cyl', M(wx, 24, cz + 42, 24, 6, 24, 0, Math.PI / 2, 0), '#5a3020');
+    drawMesh('cyl', M(wx, 24, cz + 45, 6, 6, 6, 0, Math.PI / 2, 0), '#c49a5a');
   }
-  for (const px of [cx - 48, cx + 48]) for (const pz of [cz - 30, cz + 30]) drawMesh('box', M(px, 22, pz, 5, 70, 5), '#6a3a1a');
-  for (let i = 0; i < 6; i++) drawMesh('box', M(cx - 52 + 8.7 + i * 17.3, 90, cz, 17.3, 7, 84, 0, 0.18, 0), i % 2 ? '#fff3dc' : '#ff6a2b');
-  const fruits = ['#ff5a2a', '#ffd35a', '#8a5cff', '#e8202a', '#a8e05a'];
-  for (let i = 0; i < 5; i++) drawMesh('ball', M(cx - 40 + i * 20, 54, cz + 10 - (i % 2) * 18, 9, 9, 9), fruits[i]);
+  for (const px of [cx - 66, cx + 66]) for (const pz of [cz - 36, cz + 36]) drawMesh('box', M(px, 20, pz, 5, 134, 5), '#6a3a1a');
+  for (let i = 0; i < 7; i++) drawMesh('box', M(cx - 60 + i * 20, 150, cz + 4, 20, 6, 96, 0, 0.22, 0), i % 2 ? '#fff3dc' : '#ff6a2b');
+  const fruits = ['#ff5a2a', '#ffd35a', '#8a5cff', '#e8202a', '#a8e05a', '#ff8a1a'];
+  for (let i = 0; i < 6; i++) {
+    const fx = cx - 50 + i * 20;
+    drawMesh('box', M(fx, 58, cz + 14, 18, 8, 26), '#c08a50');
+    for (let k = 0; k < 3; k++) drawMesh('ball', M(fx - 4 + k * 4, 66 + (k % 2) * 3, cz + 10 + k * 4, 5, 5, 5), fruits[i]);
+  }
 }
 
+// Pond: water that mirrors the sky, lily pads, rings that spread (many more in the rain).
 function drawPond3D(S) {
   const cx = POND.x + POND.w / 2, cz = POND.y + POND.h / 2;
   const winter = winterNow(S);
-  drawMesh('cyl', M(cx, 0, cz, POND.w / 2 + 8, 3, POND.h / 2 + 8), '#a89a8a');
-  drawMesh('cyl', M(cx, 0, cz, POND.w / 2, 3.6, POND.h / 2), winter ? '#d8f0ff' : '#3fa8d8', 1, 0.25);
-  if (!winter) {
-    drawMesh('cyl', M(cx + 16, 3.8, cz + 30, 10, 0.6, 10), '#6fbf5a');
-    drawMesh('cyl', M(cx - 18, 3.8, cz - 26, 8, 0.6, 8), '#6fbf5a');
-    drawMesh('ball', M(cx - 18, 6, cz - 26, 4, 3, 4), '#ff8fc0');
+  drawMesh('cyl', M(cx, 0, cz, POND.w / 2 + 10, 3, POND.h / 2 + 10), '#a89a7a');
+  drawMesh('cyl', M(cx, 0, cz, POND.w / 2, 3.6, POND.h / 2), winter ? '#d8f0ff' : mixColor('#2f88c0', skyTint(), 0.4), 1, 0.3);
+  drawMesh('cyl', M(cx - 12, 3.7, cz - 20, POND.w / 4, 0.2, POND.h / 5), '#ffffff', 0.18, 0.8);
+  if (winter) return;
+  for (const l of [[16, 30, 10], [-18, -26, 8], [6, -50, 7], [-20, 40, 9]]) drawMesh('cyl', M(cx + l[0], 3.9, cz + l[1], l[2], 0.6, l[2] * 0.9), '#5fa84a');
+  drawMesh('ball', M(cx - 18, 6, cz - 26, 4, 3, 4), '#ff8fc0', 1, 0.3);
+  const n = WORLD_MOOD.storm ? 12 : 3;
+  for (let i = 0; i < n; i++) {
+    const k = (S.time * (WORLD_MOOD.storm ? 1.2 : 0.4) + i / n) % 1;
+    const rx = cx + Math.sin(i * 7.3) * 30, rz = cz + Math.cos(i * 4.1) * 50;
+    drawMesh('cyl', M(rx, 4 + i * 0.01, rz, 3 + k * 16, 0.2, 3 + k * 16), '#e8f4ff', 0.45 * (1 - k), 0.6);
   }
-  for (const r of [[cx - 50, cz + 60], [cx + 48, cz - 50], [cx + 52, cz + 40]]) drawMesh('ball', M(r[0], 3, r[1], 12, 8, 10), '#9a9aa2');
 }
+
+// The pasture is drawn wider than its 2D footprint (to the right, outside the walkable area),
+// so cows at real size (1.4 m at the shoulder) fit inside the 1.1 m fence.
+const PASTURE_VIS = { x0: 876, x1: 1096, z0: 446, z1: 646 };
+const COW_DX = 64;
 
 function drawPasture3D(S) {
-  const p = PASTURE;
-  drawMesh('box', M(p.x + p.w / 2, 0, p.y + p.h / 2, p.w, 0.8, p.h), winterNow(S) ? '#eef2f8' : '#9ad06a');
-  const wood = '#f0d4a0';
-  for (let z = p.y; z <= p.y + p.h; z += 30) {
-    for (const x of [p.x, p.x + p.w]) drawMesh('box', M(x, 0, z, 6, 24, 6), wood);
+  const p = PASTURE_VIS;
+  drawMesh('box', M((p.x0 + p.x1) / 2, 0, (p.z0 + p.z1) / 2, p.x1 - p.x0, 0.8, p.z1 - p.z0), winterNow(S) ? '#eef2f8' : '#8ac85a');
+  const wood = '#e8cc98';
+  const post = function (x, z) { drawMesh('box', M(x, 0, z, 6, 70, 6), wood); };
+  for (let z = p.z0; z <= p.z1; z += 40) { post(p.x0, z); post(p.x1, z); }
+  for (let x = p.x0; x <= p.x1; x += 44) { post(x, p.z0); post(x, p.z1); }
+  for (const h of [30, 60]) {
+    for (const x of [p.x0, p.x1]) drawMesh('box', M(x, h, (p.z0 + p.z1) / 2, 3, 5, p.z1 - p.z0), wood);
+    for (const z of [p.z0, p.z1]) drawMesh('box', M((p.x0 + p.x1) / 2, h, z, p.x1 - p.x0, 5, 3), wood);
   }
-  for (let x = p.x; x <= p.x + p.w; x += 29.5) {
-    for (const z of [p.y, p.y + p.h]) drawMesh('box', M(x, 0, z, 6, 24, 6), wood);
-  }
-  for (const h of [9, 18]) {
-    for (const x of [p.x, p.x + p.w]) drawMesh('box', M(x, h, p.y + p.h / 2, 3, 4, p.h), wood);
-    for (const z of [p.y, p.y + p.h]) drawMesh('box', M(p.x + p.w / 2, h, z, p.w, 4, 3), wood);
-  }
+  drawMesh('box', M(p.x0 + 30, 0, p.z1 - 30, 40, 14, 22), '#8a6a4a');
+  drawMesh('box', M(p.x0 + 30, 14, p.z1 - 30, 36, 2, 18), '#4a8ad0', 0.9, 0.2);
   for (let i = 0; i < S.cows; i++) {
     const c = cowSpot(i, S.time);
-    drawCow3D(c.x, c.y, c.face);
+    drawCow3D(c.x + COW_DX, c.y, c.face, S.time + i * 2.3);
   }
 }
 
-// Cream cows with brown patches, pink nose and little horns.
-function drawCow3D(x, z, face) {
-  drawShadow(x, z + 4, 36, 18);
-  const ry = face > 0 ? 0 : Math.PI;
-  const at = function (lx, ly, lz) { return [x + Math.cos(ry) * lx + Math.sin(ry) * lz, ly, z - Math.sin(ry) * lx + Math.cos(ry) * lz]; };
-  for (const l of [[-18, -9], [-18, 9], [16, -9], [16, 9]]) {
-    const p = at(l[0], 0, l[1]);
-    drawMesh('cyl', M(p[0], 0, p[2], 4.5, 24, 4.5), '#fbf4e8');
-    drawMesh('cyl', M(p[0], 0, p[2], 4.8, 5, 4.8), '#4a3020');
+// Cows at real size: 1.4 m to the shoulder, about 2.2 m long. Every so often a cow lowers
+// her head to graze.
+function drawCow3D(x, z, face, t) {
+  drawShadow(x, z + 4, 76, 34);
+  const body = M(x, 0, z, 1, 1, 1, face > 0 ? Math.PI / 2 : -Math.PI / 2);
+  const part = function (mesh, m, color) { drawMesh(mesh, m4mul(body, m), color); };
+  const white = '#fbf4e8', patch = '#7a4a2a';
+  for (const l of [[-14, -44], [14, -44], [-14, 42], [14, 42]]) {
+    part('cyl', M(l[0], 0, l[1], 6, 56, 6), white);
+    part('cyl', M(l[0], 0, l[1], 6.4, 8, 6.4), '#3a2a1a');
   }
-  let p = at(0, 34, 0);
-  drawMesh('sphere', M(p[0], p[1], p[2], 30, 16, 17, ry), '#fbf4e8');
-  for (const s of [[-10, 40, 10, 10, 8], [10, 36, -12, 8, 7], [-4, 46, -2, 9, 5]]) {
-    p = at(s[0], s[1], s[2]);
-    drawMesh('sphere', M(p[0], p[1], p[2], s[3], s[4], s[3], ry), '#8a5230');
+  part('sphere', M(0, 72, 0, 26, 24, 62), white);
+  for (const s of [[16, 80, 14, 12, 14, 20], [-18, 68, -20, 10, 12, 18], [6, 90, -32, 14, 8, 14]]) part('sphere', M(s[0], s[1], s[2], s[3], s[4], s[5]), patch);
+  part('sphere', M(0, 52, -40, 12, 10, 10), '#f2c0b8');
+  const graze = Math.max(0, Math.sin(t * 0.5));
+  const hy = 86 - graze * 50, hz = 68 + graze * 10;
+  part('cyl', M(0, 74, 54, 12, 22, 12, 0, 0.9 + graze * 0.9, 0), white);
+  part('sphere', M(0, hy, hz, 14, 15, 20), white);
+  part('sphere', M(0, hy - 6, hz + 18, 11, 9, 9), '#f2b0a8');
+  for (const s of [-1, 1]) {
+    part('cone', M(s * 10, hy + 12, hz - 4, 2.6, 12, 2.6, 0, -0.3, s * 0.5), '#fff3dc');
+    part('sphere', M(s * 15, hy + 6, hz - 6, 7, 3, 4), white);
+    part('ball', M(s * 9, hy + 4, hz + 12, 2.2, 2.2, 2.2), '#1a1008');
   }
-  p = at(32, 42, 0);
-  drawMesh('sphere', M(p[0], p[1], p[2], 11, 11, 11, ry), '#fbf4e8');
-  p = at(41, 37, 0);
-  drawMesh('sphere', M(p[0], p[1], p[2], 6, 6, 8, ry), '#f2b0a8');
-  for (const s of [-7, 7]) {
-    p = at(30, 50, s);
-    drawMesh('cone', M(p[0], p[1], p[2], 2.4, 9, 2.4, 0, 0, face > 0 ? -0.3 : 0.3), '#fff3dc');
-    p = at(36, 45, s * 0.9);
-    drawMesh('ball', M(p[0], p[1], p[2], 1.8, 1.8, 1.8), '#2a1a10');
-  }
+  part('cyl', M(0, 82, -60, 1.6, -40, 1.6, 0, -0.3 + Math.sin(t * 2) * 0.2, 0), white);
 }
 
+// Hens at 0.4 m that peck at the ground now and then.
 function drawHen3D(x, z, face, t) {
-  drawShadow(x, z + 2, 12, 7);
-  const ry = face > 0 ? 0 : Math.PI;
-  const hop = Math.abs(Math.sin(t)) * 2;
-  const at = function (lx, ly) { return [x + Math.cos(ry) * lx, ly + hop, z - Math.sin(ry) * lx]; };
-  let p = at(0, 12);
-  drawMesh('sphere', M(p[0], p[1], p[2], 13, 11, 10, ry), '#ff9a3a');
-  p = at(-10, 16);
-  drawMesh('ball', M(p[0], p[1], p[2], 6, 7, 6, ry), '#c8501a');
-  p = at(9, 23);
-  drawMesh('sphere', M(p[0], p[1], p[2], 7, 7, 7), '#ff9a3a');
-  p = at(9, 31);
-  drawMesh('ball', M(p[0], p[1], p[2], 3, 3.5, 2, ry), '#e8202a');
-  p = at(15, 22);
-  drawMesh('cone', M(p[0], p[1], p[2], 2.5, 6, 2.5, 0, 0, face > 0 ? -1.57 : 1.57), '#ffc93a');
+  drawShadow(x, z + 2, 12, 8);
+  const body = M(x, 0, z, 1, 1, 1, face > 0 ? Math.PI / 2 : -Math.PI / 2);
+  const part = function (mesh, m, color) { drawMesh(mesh, m4mul(body, m), color); };
+  const peck = Math.max(0, Math.sin(t * 1.7));
+  part('cyl', M(-3, 0, 0, 1, 8, 1), '#e8a020');
+  part('cyl', M(3, 0, 0, 1, 8, 1), '#e8a020');
+  part('sphere', M(0, 15, 0, 9, 8, 11), '#ff9a3a');
+  part('ball', M(0, 19, -10, 5, 7, 4), '#c8501a');
+  const hy = 26 - peck * 14, hz = 9 + peck * 4;
+  part('sphere', M(0, hy, hz, 5, 5.5, 5), '#ff9a3a');
+  part('ball', M(0, hy + 6, hz, 1.6, 3, 2.6), '#e8202a');
+  part('cone', M(0, hy, hz + 4, 1.8, 5, 1.8, 0, Math.PI / 2, 0), '#ffc93a');
 }
 
 function drawHens3D(S) {
@@ -328,68 +382,145 @@ function drawHens3D(S) {
   }
 }
 
+// Langstroth hives on stands: stacked painted boxes, a lid, and an entrance slot with bees.
+const HIVE_SPOTS = [[318, 652], [356, 652], [394, 652], [432, 652]];
+
+function hiveSpot(i) { return HIVE_SPOTS[i % HIVE_SPOTS.length]; }
+
 function drawBeehives3D(S) {
+  const boxes = ['#fff6e0', PAL.honey, '#9ad0c8'];
   for (let i = 0; i < S.hives; i++) {
-    const x = 316 + i * 38, z = 652;
-    drawShadow(x + 4, z + 3, 18, 12);
-    drawMesh('box', M(x, 0, z, 30, 8, 26), '#8a5230');
-    for (let k = 0; k < 3; k++) drawMesh('cyl', M(x, 8 + k * 11, z, 14 - k * 2.5, 11, 12 - k * 2), PAL.honey);
-    drawMesh('box', M(x, 10, z + 11, 6, 4, 2), '#2a1a10');
-    for (let b = 0; b < 2; b++) {
-      const a = S.time * (2 + b) + i * 2 + b * 3;
-      drawBee3D(x + Math.cos(a) * 26, 50 + Math.sin(a * 1.3) * 6, z + Math.sin(a) * 18, 2, S.time);
+    const h = hiveSpot(i), x = h[0], z = h[1];
+    drawShadow(x + 3, z + 3, 20, 16);
+    for (const lx of [-11, 11]) for (const lz of [-9, 9]) drawMesh('box', M(x + lx, 0, z + lz, 3, 22, 3), '#6a4024');
+    drawMesh('box', M(x, 22, z, 32, 3, 28), '#8a5a30');
+    drawMesh('box', M(x, 25, z, 30, 15, 26), boxes[i % 3]);
+    drawMesh('box', M(x, 40.5, z, 30, 15, 26), boxes[(i + 1) % 3]);
+    drawMesh('box', M(x, 40, z + 13.2, 30, 1, 1), '#c8b898');
+    drawMesh('box', M(x, 55.5, z, 34, 4, 30), '#c8c0b0');
+    drawMesh('box', M(x, 26, z + 13.4, 14, 2.4, 1), '#1e140c');
+    drawMesh('box', M(x, 22, z + 18, 18, 1.5, 10), '#8a5a30');
+    for (let b = 0; b < 4; b++) {
+      const a = S.time * (2.4 + b * 0.5) + i * 2 + b * 1.6;
+      drawBee3D(x + Math.cos(a) * 16, 30 + Math.sin(a * 1.7) * 7, z + 20 + Math.sin(a) * 10, 0.9, S.time + b);
     }
   }
 }
 
-// A honeybee big enough to read at a glance: striped gold body, dark head, two glassy wings.
+// A honeybee: fuzzy gold body with dark bands, dark head, two glassy wings beating fast.
+// Scale 1 is a stylised 6 cm bee, a little larger than life so it still reads.
 function drawBee3D(x, y, z, s, t) {
-  s = s || 2.4;
-  const flap = Math.sin((t || 0) * 40 + x) * 0.5;
-  drawMesh('ball', M(x, y, z, 5 * s, 3.8 * s, 3.8 * s), '#ffc81a', 1, 0.35);
-  for (const k of [-1.4, 1.4]) drawMesh('box', M(x + k * s, y - 3.9 * s, z, 1.3 * s, 7.8 * s, 7.8 * s), '#1e140c');
-  drawMesh('ball', M(x + 5.2 * s, y + 0.6 * s, z, 2.6 * s, 2.6 * s, 2.6 * s), '#1e140c');
+  s = s || 1;
+  const flap = Math.sin((t || 0) * 60 + x * 0.3) * 0.7;
+  drawMesh('ball', M(x, y, z, 3 * s, 2.3 * s, 2.3 * s), '#ffc81a', 1, 0.4);
+  drawMesh('box', M(x - 0.9 * s, y - 2.3 * s, z, 0.8 * s, 4.6 * s, 4.7 * s), '#1e140c');
+  drawMesh('box', M(x + 0.8 * s, y - 2.3 * s, z, 0.8 * s, 4.6 * s, 4.7 * s), '#1e140c');
+  drawMesh('ball', M(x + 3.1 * s, y + 0.3 * s, z, 1.6 * s, 1.6 * s, 1.6 * s), '#1e140c');
   for (const side of [-1, 1]) {
-    drawMesh('ball', M(x - 0.5 * s, y + 4.2 * s, z + side * 3.4 * s, 3.4 * s, 1 * s, 2.4 * s, 0, side * (0.5 + flap), 0), '#f4fbff', 0.85, 0.8);
+    drawMesh('ball', M(x - 0.4 * s, y + 2.4 * s, z + side * 2.1 * s, 2.2 * s, 0.5 * s, 1.5 * s, 0, side * (0.4 + flap), 0), '#eef8ff', 0.6, 0.8);
   }
 }
 
-function beeFlight(i, t) {
-  const a = t * (0.35 + (i % 4) * 0.07) + i * 2.1;
-  const x = FIELD_X + FIELD_COLS * TILE / 2 + Math.cos(a) * (FIELD_COLS * TILE * 0.48) + Math.sin(a * 2.3 + i) * 30;
-  const z = FIELD_Y + 150 + Math.sin(a * 1.3 + i) * 130;
-  return [x, 78 + Math.sin(a * 3 + i) * 14 + (i % 3) * 12, z];
+// Bees fly in small swarms from the hives out to flowering crops and back, each swarm leaving
+// a thin glowing ribbon of pollen behind it.
+function flowerTargets(S) {
+  const out = [];
+  for (let r = 0; r < S.unlockedRows; r++) for (let c = 0; c < FIELD_COLS; c++) {
+    const p = plotAt(S, c, r);
+    if (p.plant && !p.plant.dead && growthStage(p.plant) >= 2 && growthStage(p.plant) <= 3) out.push([c, r]);
+  }
+  return out;
 }
 
-// Bees from the hives drift across the field all day, more of them for every hive.
-function drawBeeTrail3D(S) {
-  const n = 2 + S.hives * 2;
-  for (let i = 0; i < n; i++) {
-    const p = beeFlight(i, S.time);
-    drawBee3D(p[0], p[1], p[2], 2.1, S.time);
-    // A dotted gold trail shows the loop each bee flies over the field.
-    for (let k = 1; k <= 7; k++) {
-      const q = beeFlight(i, S.time - k * 0.16);
-      const r = 2.6 - k * 0.25;
-      drawMesh('ball', M(q[0], q[1], q[2], r, r, r), '#ffe680', 1, 1);
+function swarmPoint(S, i, t, target) {
+  const h = hiveSpot(i % Math.max(1, S.hives));
+  const tx = FIELD_X + target[0] * TILE + TILE / 2, tz = FIELD_Y + target[1] * TILE + TILE / 2;
+  const ph = (t * 0.16 + i * 0.37) % 1;
+  // 0 to 0.5 flies out to the flowers, 0.5 to 1 flies home.
+  const u = ph < 0.5 ? ph * 2 : 2 - ph * 2;
+  const e = u * u * (3 - 2 * u);
+  const x = h[0] + (tx - h[0]) * e + Math.sin(u * Math.PI) * 40 * (i % 2 ? 1 : -1);
+  const z = h[1] - 8 + (tz - h[1] + 8) * e;
+  return [x, 40 + Math.sin(u * Math.PI) * 90, z];
+}
+
+// When Juno opens a bee jar a swarm pours out of it toward the nearest flowers.
+function drawJarSwarm3D(S) {
+  const p = S.player;
+  if (TOOLS[S.tool].id !== 'bees' || !p.pour) return;
+  const targets = flowerTargets(S).concat(beePlots(S));
+  targets.sort(function (a, b) { return plotDist(p, a) - plotDist(p, b); });
+  for (let i = 0; i < Math.min(3, targets.length); i++) {
+    const t = targets[i];
+    const tx = FIELD_X + t[0] * TILE + TILE / 2, tz = FIELD_Y + t[1] * TILE + TILE / 2;
+    const at = function (u) {
+      const e = u * u * (3 - 2 * u);
+      return [p.x + 12 + (tx - p.x - 12) * e + Math.sin(u * Math.PI) * 20 * (i - 1), 70 + Math.sin(u * Math.PI) * 40 - e * 30, p.y + 14 + (tz - p.y - 14) * e];
+    };
+    const u = (S.time * 0.35 + i * 0.3) % 1;
+    const q = at(u);
+    for (let b = 0; b < 4 + i; b++) {
+      const a = S.time * 6 + b * 1.7 + i;
+      drawBee3D(q[0] + Math.cos(a) * (5 + b * 2), q[1] + Math.sin(a) * 4, q[2] + Math.sin(a) * (5 + b * 2), 1.2, S.time + b);
+    }
+    for (let k = 1; k <= 16; k++) {
+      const w = u - k * 0.03;
+      if (w < 0) break;
+      const r = at(w), s = 2.6 - k * 0.12;
+      drawMesh('ball', M(r[0], r[1], r[2], s, s, s), k % 3 ? '#ffe680' : '#fff6c0', 1, 1);
     }
   }
 }
+
+function beePlots(S) {
+  const out = [];
+  for (let r = 0; r < S.unlockedRows; r++) for (let c = 0; c < FIELD_COLS; c++) if (plotAt(S, c, r).bee) out.push([c, r]);
+  return out;
+}
+
+function plotDist(p, t) { return Math.hypot(FIELD_X + t[0] * TILE + TILE / 2 - p.x, FIELD_Y + t[1] * TILE + TILE / 2 - p.y); }
+
+function drawBeeTrail3D(S) {
+  drawJarSwarm3D(S);
+  if (S.hives < 1) return;
+  const targets = flowerTargets(S);
+  if (!targets.length) return;
+  const n = Math.min(targets.length, 2 + S.hives * 2);
+  for (let i = 0; i < n; i++) {
+    const target = targets[(i * 5 + 3) % targets.length];
+    const p = swarmPoint(S, i, S.time, target);
+    const size = 3 + (i % 4);
+    for (let b = 0; b < size; b++) {
+      const a = S.time * 5 + b * 2.1 + i;
+      drawBee3D(p[0] + Math.cos(a) * (6 + b * 2), p[1] + Math.sin(a * 1.3) * 5, p[2] + Math.sin(a) * (6 + b * 2), 1, S.time + b);
+    }
+    for (let k = 1; k <= 14; k++) {
+      const q = swarmPoint(S, i, S.time - k * 0.09, target);
+      const r = 2.4 - k * 0.12;
+      drawMesh('ball', M(q[0], q[1], q[2], r, r, r), k % 3 ? '#ffe680' : '#fff6c0', 1, 1);
+    }
+  }
+}
+
+// Water shares the sky's horizon colour, a cheap reflection.
+function skyTint() { return WORLD_MOOD.skyLow || '#c8e0f0'; }
 
 function drawFarmstead3D(S) {
   drawTerrain3D(S);
+  drawNature3D(S);
   drawTrees3D(S);
   drawStream3D(S);
-  drawStringLights3D(S);
-  drawFlowerBeds3D(S);
+  drawWindmill3D(S);
   drawHouse3D(S);
   drawCoop3D(S);
   drawHens3D(S);
-  drawWindmill3D(S);
   drawShipBin3D(S);
   drawBarn3D(S);
+  drawStringLights3D(S);
+  drawFlowerBeds3D(S);
   drawPond3D(S);
   drawPasture3D(S);
   drawCart3D(S);
   drawBeehives3D(S);
+  drawLife3D(S);
 }

@@ -102,7 +102,7 @@ const KEY_GUIDE = [
 
 // The full controls card shows on the title and on day 1; after that a small H chip opens it.
 function helpOpen(S) {
-  return S.screen === 'title' || !!S.showHelp;
+  return !!S.showHelp;
 }
 
 function helpChipBox(S) {

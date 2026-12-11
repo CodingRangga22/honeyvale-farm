@@ -10,7 +10,8 @@ function botUse(S, toolId, col, row) {
 
 function botPlots(S, limit) {
   const out = [];
-  for (let r = 0; r < S.unlockedRows; r++) for (let c = 0; c < FIELD_COLS; c++) out.push([c, r]);
+  // Front rows first, so the rows nearest the camera fill up first.
+  for (let r = S.unlockedRows - 1; r >= 0; r--) for (let c = 0; c < FIELD_COLS; c++) out.push([c, r]);
   return out.slice(0, limit);
 }
 
@@ -23,7 +24,7 @@ function botCropFor(S, index) {
 function botStockSeeds(S, each) {
   for (const row of marketRows(S)) {
     if (row.kind !== 'seed') continue;
-    while ((S.seeds[row.id] || 0) < each && S.coins >= row.price + 40) buyRow(S, row);
+    while ((S.seeds[row.id] || 0) < each && S.coins >= row.price + 20 + S.day * 4) buyRow(S, row);
   }
 }
 
@@ -60,7 +61,8 @@ function botMorning(S, opts) {
     const id = botCropFor(S, i);
     if (!S.seeds[id]) {
       const row = marketRows(S).find(function (r) { return r.kind === 'seed' && r.id === id; });
-      if (!row || S.coins < row.price + 20) continue;
+      // The farm saves a little more each day, so the purse grows through the year.
+      if (!row || S.coins < row.price + 20 + S.day * 6) continue;
       buyRow(S, row);
     }
     const list = seedChoices(S);
@@ -107,16 +109,26 @@ function botPlayUntil(seed, day) {
   return S;
 }
 
+// Plays to the morning of `day`, but leaves ripe crops standing for the last `hold` mornings, so
+// the field is full of ripe crops when the scene is staged (a player can choose the same).
+function botPlayHold(seed, day, hold) {
+  const S = botPlayUntil(seed, day - hold);
+  for (let h = 0; h < hold; h++) {
+    botMorning(S, { harvestLimit: 0, noSell: true });
+    botFinishDay(S);
+    if (S.screen === 'summary') startDay(S);
+  }
+  botMorning(S, { harvestLimit: 0, noSell: true, stock: 2 });
+  return S;
+}
+
+// The farm behind the title: day 21, the last day of Fall, at golden hour, the front rows ripe.
 function makeDemoFarm() {
-  const S = botPlayUntil(DEMO_SEED, 20);
-  botMorning(S, { harvestLimit: 0, noSell: true, stock: 3 });
-  // Golden hour on a sunny Fall evening.
+  const S = botPlayHold(DEMO_SEED, 21, 2);
   S.clock = 17 * 60 + 30;
   S.tool = 1;
-  // Juno stands at the field's front right corner, facing the camera with the can held out,
-  // so the rest of the field stays in view.
-  const c = tileCenter(6, 4);
-  S.player.x = c.x + 8; S.player.y = c.y + 4;
+  // Juno on the farm road at the top of the field, watering can in hand.
+  S.player.x = 742; S.player.y = 302;
   S.player.dir = 'down';
   S.player.face = 1;
   S.particles = [];

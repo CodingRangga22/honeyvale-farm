@@ -117,7 +117,8 @@ function handleKey(game, key, code) {
   if (k === 'b') { openMarket(S); return true; }
   if (k === 'z') { endDay(S, 'sleep'); return true; }
   if (k === 'h') { S.showHelp = !S.showHelp; playSound('click'); return true; }
-  if (k === 'c') { S.camZoom = !S.camZoom; playSound('click'); return true; }
+  // C cycles the camera: whole farm, mid shot following Juno, close-up.
+  if (k === 'c') { S.camZoom = ((S.camZoom | 0) + 1) % 3; playSound('click'); return true; }
   return false;
 }
 

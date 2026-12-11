@@ -46,7 +46,7 @@ function eventLine(ev) {
 function startDay(S) {
   // The controls card is open on the first day, then folds into the H chip.
   if (S.day === 1) S.showHelp = true; else if (S.day === 2) S.showHelp = false;
-  if ((S.day - 1) % DAYS_PER_SEASON === 0) S.seasonLog = newSeasonLog();
+  if ((S.day - 1) % DAYS_PER_SEASON === 0) { S.seasonLog = newSeasonLog(); S.seasonLog.startCoins = S.coins; }
   S.clock = DAY_START_MIN;
   S.energy = MAX_ENERGY;
   S.log = newDayLog();
